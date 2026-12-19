@@ -26,6 +26,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isEmail = (s) => typeof s === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
 const normalizeEmail = (s) => String(s || '').trim().toLowerCase();
+/* Indonesian WhatsApp number: 08xx / 8xx / +628xx -> 628xx, else null. */
+const normalizeWaPhone = (raw) => {
+  let d = String(raw || '').replace(/[^0-9]/g, '');
+  if (d.startsWith('620')) d = '62' + d.slice(3);
+  else if (d.startsWith('0')) d = '62' + d.slice(1);
+  else if (d.startsWith('8')) d = '62' + d;
+  return /^628[0-9]{7,12}$/.test(d) ? d : null;
+};
 const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim() || null;
 
 function createApp(options = {}) {
@@ -74,7 +82,7 @@ function createApp(options = {}) {
   const AVATAR_STYLES = ['navy', 'gold', 'teal', 'coral', 'violet', 'forest'];
   const pictureUrl = (req, u) => `${issuerOf(req)}/api/profile/photo/${u.id}`;
   const publicUser = (u, req) => ({
-    id: u.id, email: u.email, name: u.name, points: u.points,
+    id: u.id, email: u.email, name: u.name, phone: u.phone || null, points: u.points,
     pinSet: Boolean(u.pin_hash), totpEnabled: Boolean(u.totp_enabled),
     hasPhoto: Boolean(u.photo_data),
     photoUrl: u.photo_data && req ? pictureUrl(req, u) : null,
@@ -246,9 +254,22 @@ function createApp(options = {}) {
   });
 
   app.patch('/api/me', requireAuth, (req, res) => {
-    const name = String(req.body?.name || '').trim();
-    if (name.length < 2 || name.length > 80) return fail(res, 400, 'invalid_name', 'Name must be 2-80 characters.');
-    db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, req.auth.user.id);
+    const hasName = req.body?.name !== undefined;
+    const hasPhone = req.body?.phone !== undefined;
+    if (!hasName && !hasPhone) return fail(res, 400, 'invalid_request', 'Provide name and/or phone.');
+    if (hasName) {
+      const name = String(req.body.name || '').trim();
+      if (name.length < 2 || name.length > 80) return fail(res, 400, 'invalid_name', 'Name must be 2-80 characters.');
+      db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, req.auth.user.id);
+    }
+    if (hasPhone) {
+      const raw = String(req.body.phone || '').trim();
+      const phone = raw === '' ? null : normalizeWaPhone(raw);
+      if (raw !== '' && !phone) {
+        return fail(res, 400, 'invalid_phone', 'WhatsApp number must be a valid Indonesian number, e.g. 081234567890.');
+      }
+      db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(phone, req.auth.user.id);
+    }
     logActivity(req.auth.user.id, 'portal', 'profile_updated', 'success', req);
     res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.auth.user.id), req) });
   });
@@ -698,7 +719,7 @@ function createApp(options = {}) {
   });
 
 
-  /* ---------- Authorization verification gate (passkey or email code) ---------- */
+  /* ---------- Authorization verification gate (passkey, email code, or WhatsApp OTP via Fonnte) ---------- */
   const verifyCodes = new Map(); // userId -> {hash, exp, attempts, sentAt}
   const verifiedUntil = new Map(); // session token hash -> exp
   const trustedDevices = new Map(); // token hash -> {userId, exp}
@@ -729,19 +750,68 @@ function createApp(options = {}) {
 
   app.post('/api/authorize/verify/start', requireAuth, authLimit, async (req, res) => {
     const u = req.auth.user;
+    const requested = String(req.body?.method || '').toLowerCase();
     const passkeyCount = db.prepare(
       'SELECT COUNT(*) AS n FROM passkey_credentials WHERE user_id = ?').get(u.id).n;
-    if (passkeyCount > 0) {
+    if (requested === 'passkey' || (!requested && passkeyCount > 0)) {
       return res.json({ method: 'passkey', email: u.email,
-        message: 'Verify with your registered passkey, or request an email code fallback.' });
+        message: 'Verify with your registered passkey, or request an email/WhatsApp code fallback.' });
+    }
+    const method = requested === 'whatsapp' ? 'whatsapp' : 'email';
+    let phone = null;
+    if (method === 'whatsapp') {
+      phone = normalizeWaPhone(req.body?.phone || u.phone || '');
+      if (!phone) {
+        return fail(res, 400, 'invalid_phone',
+          'WhatsApp number must be a valid Indonesian number, e.g. 081234567890.');
+      }
+      if (phone !== u.phone) db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(phone, u.id);
     }
     const prev = verifyCodes.get(u.id);
     if (prev && Date.now() - prev.sentAt < 60 * 1000) {
       return fail(res, 429, 'resend_cooldown', 'Wait 60 seconds before requesting a new code.');
     }
     const code = String(crypto.randomInt(100000, 1000000));
-    verifyCodes.set(u.id, { hash: sha256hex(code), exp: Date.now() + 10 * 60 * 1000,
-      attempts: 0, sentAt: Date.now() });
+    const ttlMs = Number(options.verifyCodeTtlMs || 10 * 60 * 1000);
+    verifyCodes.set(u.id, { hash: sha256hex(code), exp: Date.now() + ttlMs,
+      attempts: 0, sentAt: Date.now(), method });
+    if (method === 'whatsapp') {
+      const fonnteToken = options.fonnteToken ?? process.env.FONNTE_TOKEN;
+      if (!fonnteToken) {
+        logActivity(u.id, 'portal', 'authorize_verify_start', 'success', req);
+        console.log(`[chainlyid] WhatsApp verification code for ${phone}: ${code} (demo, FONNTE_TOKEN not set)`);
+        return res.json({ method: 'whatsapp', phone, expiresInSeconds: 600, fonnte: 'not_configured',
+          demoCode: code,
+          message: 'Demo mode: WhatsApp code not delivered (FONNTE_TOKEN not configured). Use demoCode.' });
+      }
+      const doFetch = options.fetchImpl || fetch;
+      let fonnte;
+      try {
+        const r = await doFetch('https://api.fonnte.com/send', {
+          method: 'POST',
+          headers: { Authorization: fonnteToken,
+            'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ target: phone,
+            message: `Kode verifikasi ChainlyID kamu: ${code}. Berlaku 10 menit. Jangan berikan kode ini ke siapa pun.` }).toString(),
+        });
+        const data = await r.json().catch(() => null);
+        if (r.ok && data && (data.status === true || data.status === 'true')) {
+          fonnte = 'sent';
+        } else {
+          const reason = (data && (data.reason || data.detail || data.message)) || `HTTP ${r.status}`;
+          verifyCodes.delete(u.id);
+          logActivity(u.id, 'portal', 'authorize_verify_whatsapp_failed', 'failed', req);
+          return fail(res, 502, 'fonnte_failed', `Fonnte failed to send the WhatsApp code: ${reason}`);
+        }
+      } catch (err) {
+        verifyCodes.delete(u.id);
+        logActivity(u.id, 'portal', 'authorize_verify_whatsapp_failed', 'failed', req);
+        return fail(res, 502, 'fonnte_failed',
+          `Fonnte failed to send the WhatsApp code: ${err.message || 'network unreachable'}`);
+      }
+      logActivity(u.id, 'portal', 'authorize_verify_start', 'success', req);
+      return res.json({ method: 'whatsapp', phone, expiresInSeconds: 600, fonnte });
+    }
     let firebase = 'not_configured';
     if (process.env.FIREBASE_API_KEY) {
       try {

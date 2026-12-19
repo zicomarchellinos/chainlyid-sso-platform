@@ -473,3 +473,109 @@ test('authorize verification gate: approve blocked, wrong code rejected, correct
   const decision = await approve(c, params);
   assert.equal(decision.status, 302);
 });
+
+
+/* WhatsApp OTP via Fonnte — fetch is mocked, nothing is really sent. */
+async function startApp(opts) {
+  const a = createApp({ dbPath: ':memory:', jwtSecret: 'test-secret', ...opts });
+  const srv = await new Promise((resolve) => { const s = a.listen(0, '127.0.0.1', () => resolve(s)); });
+  return { srv, url: `http://127.0.0.1:${srv.address().port}` };
+}
+async function registerAt(url) {
+  let cookie = '';
+  const req = async (path, body) => {
+    const res = await fetch(url + path, { method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify(body || {}) });
+    const sc = res.headers.get('set-cookie');
+    if (sc) cookie = sc.split(';')[0];
+    return { res, data: await res.json().catch(() => ({})) };
+  };
+  const reg = await req('/api/auth/register',
+    { name: 'WA User', email: uniqueEmail(), password: 'password-123' });
+  assert.equal(reg.res.status, 201, JSON.stringify(reg.data));
+  return req;
+}
+
+test('whatsapp OTP: no FONNTE_TOKEN -> honest demo code, phone normalized + saved', async () => {
+  const { c } = await registerUser();
+  const bad = await c.json('/api/authorize/verify/start',
+    { method: 'POST', body: { method: 'whatsapp', phone: '12345' } });
+  assert.equal(bad.res.status, 400);
+  assert.equal(bad.data.error, 'invalid_phone');
+  const start = await c.json('/api/authorize/verify/start',
+    { method: 'POST', body: { method: 'whatsapp', phone: '0812-3456-7890' } });
+  assert.equal(start.res.status, 200, JSON.stringify(start.data));
+  assert.equal(start.data.method, 'whatsapp');
+  assert.equal(start.data.phone, '6281234567890');
+  assert.equal(start.data.fonnte, 'not_configured');
+  assert.ok(start.data.demoCode, 'demo code returned, no WhatsApp delivery claimed');
+  const me = await c.json('/api/me');
+  assert.equal(me.data.user.phone, '6281234567890', 'phone saved to profile');
+  const wrong = await c.json('/api/authorize/verify/confirm',
+    { method: 'POST', body: { code: '000000' === start.data.demoCode ? '111111' : '000000' } });
+  assert.equal(wrong.res.status, 401);
+  const ok = await c.json('/api/authorize/verify/confirm',
+    { method: 'POST', body: { code: start.data.demoCode } });
+  assert.equal(ok.res.status, 200);
+});
+
+test('whatsapp OTP: Fonnte success sends target+message with token header, no demo code', async () => {
+  const calls = [];
+  const { srv, url } = await startApp({
+    fonnteToken: 'test-token',
+    fetchImpl: async (u, opts) => {
+      calls.push({ u, opts });
+      return { ok: true, status: 200, json: async () => ({ status: true, detail: 'success' }) };
+    },
+  });
+  try {
+    const req = await registerAt(url);
+    const start = await req('/api/authorize/verify/start',
+      { method: 'whatsapp', phone: '+62 812 3456 7890' });
+    assert.equal(start.res.status, 200, JSON.stringify(start.data));
+    assert.equal(start.data.fonnte, 'sent');
+    assert.equal(start.data.demoCode, undefined);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].u, 'https://api.fonnte.com/send');
+    assert.equal(calls[0].opts.headers.Authorization, 'test-token');
+    const sent = new URLSearchParams(calls[0].opts.body);
+    assert.equal(sent.get('target'), '6281234567890');
+    const m = sent.get('message').match(/Kode verifikasi ChainlyID kamu: (\d{6})\. Berlaku 10 menit\./);
+    assert.ok(m, 'message carries the 6-digit code');
+    const ok = await req('/api/authorize/verify/confirm', { code: m[1] });
+    assert.equal(ok.res.status, 200, JSON.stringify(ok.data));
+  } finally { srv.close(); }
+});
+
+test('whatsapp OTP: Fonnte failure is honest 502 and code is discarded', async () => {
+  const { srv, url } = await startApp({
+    fonnteToken: 'bad-token',
+    fetchImpl: async () => ({ ok: true, status: 200,
+      json: async () => ({ status: false, reason: 'invalid token' }) }),
+  });
+  try {
+    const req = await registerAt(url);
+    const start = await req('/api/authorize/verify/start',
+      { method: 'whatsapp', phone: '081234567890' });
+    assert.equal(start.res.status, 502, JSON.stringify(start.data));
+    assert.equal(start.data.error, 'fonnte_failed');
+    assert.match(start.data.message, /invalid token/);
+    const conf = await req('/api/authorize/verify/confirm', { code: '123456' });
+    assert.equal(conf.res.status, 400, 'no live code after failed send');
+  } finally { srv.close(); }
+});
+
+test('whatsapp OTP: expired code rejected', async () => {
+  const { srv, url } = await startApp({ verifyCodeTtlMs: 1 });
+  try {
+    const req = await registerAt(url);
+    const start = await req('/api/authorize/verify/start',
+      { method: 'whatsapp', phone: '081234567890' });
+    assert.ok(start.data.demoCode);
+    await new Promise((r) => setTimeout(r, 10));
+    const conf = await req('/api/authorize/verify/confirm', { code: start.data.demoCode });
+    assert.equal(conf.res.status, 401);
+    assert.equal(conf.data.error, 'code_expired');
+  } finally { srv.close(); }
+});

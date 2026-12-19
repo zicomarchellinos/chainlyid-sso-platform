@@ -26,12 +26,16 @@ apps and login activity, so the dashboard is alive on first run.
   (`openid profile email points`), `state`, mandatory PKCE S256; bilingual
   consent screen (approve / deny → `error=access_denied`).
 - **Verification gate before approval** — approving requires a fresh verification:
-  registered passkey (WebAuthn assertion) or a 6-digit email code
-  (`POST /api/authorize/verify/start` → `/confirm`; 10-minute expiry, 5 attempts,
-  60-second resend cooldown). Email delivery uses Firebase Auth when
-  `FIREBASE_API_KEY` is configured; otherwise the code is logged/returned as a
-  clearly-labeled demo code (no email is claimed sent). Optional
-  "trust this device" cookie skips verification for 30 days.
+  registered passkey (WebAuthn assertion), a 6-digit email code, or a 6-digit
+  **WhatsApp OTP via Fonnte** (`POST /api/authorize/verify/start` with
+  `{ method: "passkey" | "email" | "whatsapp", phone }` → `/confirm`;
+  10-minute expiry, 5 attempts, 60-second resend cooldown). Email delivery
+  uses Firebase Auth when `FIREBASE_API_KEY` is configured; WhatsApp delivery
+  uses Fonnte when `FONNTE_TOKEN` is configured. Without those, the code is
+  logged/returned as a clearly-labeled demo code (no delivery is claimed).
+  A failed Fonnte send returns `502 fonnte_failed` with the provider reason
+  and discards the code. Optional "trust this device" cookie skips
+  verification for 30 days.
 - Authorization codes: single-use, 5-minute expiry, stored hashed.
 - `POST /oauth/token` — `authorization_code` + `code_verifier` exchange and
   `refresh_token` grant with **rotation** (old refresh token is revoked).
@@ -135,7 +139,7 @@ chainlyid/
 |---|---|---|
 | POST | `/api/auth/register` · `/api/auth/login` · `/api/auth/logout` | Account auth (login accepts `totp` / `recoveryCode`) |
 | GET | `/api/me` | Current user (photo, avatar style, appliedApps, 2FA/passkey status) |
-| PATCH | `/api/me` | Edit display name |
+| PATCH | `/api/me` | Edit display name and/or WhatsApp `phone` (Indonesian format, normalized to `628…`) |
 | PATCH | `/api/me/email` | Change email (`email`, `currentPassword`) |
 | POST | `/api/me/password` | Change password (revokes other sessions) |
 | POST | `/api/me/pin` · `/api/me/pin/verify` | Set / verify 6-digit PIN |
@@ -169,7 +173,25 @@ npm run dev        # watch mode
 ```
 
 Environment (see `.env.example`): `PORT`, `DB_PATH`, `JWT_SECRET` (**required in
-production**), `ISSUER`, `COOKIE_SECURE`, `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN`.
+production**), `ISSUER`, `COOKIE_SECURE`, `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN`,
+`FIREBASE_API_KEY` (email codes), `FONNTE_TOKEN` (WhatsApp OTP).
+
+### WhatsApp OTP via Fonnte (free tier)
+
+1. Register at [fonnte.com](https://fonnte.com) (free **Text Only** package:
+   1,000 messages/month, text only, messages carry a small watermark).
+2. Add a device with a **spare** WhatsApp number (not your main number) and
+   scan the QR code, like WhatsApp Web. Fonnte is an **unofficial** gateway —
+   it is not Meta's WhatsApp Business API, and the sender number can be
+   restricted/banned by WhatsApp, especially when messaging many unknown
+   numbers. The official Meta authentication template costs ~Rp357 per OTP
+   in Indonesia; Fonnte free is for demo/portfolio scale.
+3. Copy the device token from the Fonnte dashboard.
+4. Full-stack: set `FONNTE_TOKEN=<token>` in the server environment.
+   Static portal demo (zmsg.my.id/chainlyid): paste it under
+   **Keamanan → Token Fonnte (WhatsApp OTP)** — it is stored only in that
+   browser's `localStorage` (`chainlyid_fonnte_token`). Never hardcode the
+   token in source or commit it; in production it belongs in backend env.
 
 On localhost, the registered redirect paths (e.g. `http://localhost:3000/lacakaduan/`)
 land on a built-in demo callback page that shows the returned `code`/`state`;

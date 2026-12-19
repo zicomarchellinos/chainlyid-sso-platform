@@ -44,6 +44,7 @@ function openDb(dbPath) {
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
+      phone TEXT,
       password_hash TEXT NOT NULL,
       pin_hash TEXT,
       totp_secret TEXT,
@@ -128,6 +129,7 @@ function openDb(dbPath) {
     ['photo_updated_at', 'ALTER TABLE users ADD COLUMN photo_updated_at TEXT'],
     ['avatar_style', "ALTER TABLE users ADD COLUMN avatar_style TEXT NOT NULL DEFAULT 'navy'"],
     ['applied_apps', "ALTER TABLE users ADD COLUMN applied_apps TEXT NOT NULL DEFAULT '[]'"],
+    ['phone', 'ALTER TABLE users ADD COLUMN phone TEXT'],
   ]) if (!cols.includes(col)) db.exec(ddl);
   seed(db);
   return db;
