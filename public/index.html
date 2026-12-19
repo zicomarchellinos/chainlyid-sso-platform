@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChainlyID — SSO Portal</title>
+<meta name="description" content="ChainlyID — satu akun untuk seluruh ekosistem Chainly. OAuth2/OIDC SSO portal.">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark">ID</span>
+    <span class="brand-text">Chainly<strong>ID</strong><small data-i18n="tagline">SSO Portal</small></span>
+  </a>
+  <div class="topbar-actions">
+    <div class="segmented" role="group" aria-label="Language">
+      <button type="button" id="langId">ID</button>
+      <button type="button" id="langEn">EN</button>
+    </div>
+    <span id="headerUser" class="header-user" hidden></span>
+    <button type="button" id="logoutBtn" class="btn btn-ghost btn-sm" hidden data-i18n="logout">Keluar</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ AUTH VIEW ============ -->
+  <section id="viewAuth" class="auth-wrap">
+    <div class="hero">
+      <p class="eyebrow">OAUTH2 · OPENID CONNECT · PKCE</p>
+      <h1 data-i18n="heroTitle">Satu akun untuk seluruh ekosistem Chainly.</h1>
+      <p class="hero-sub" data-i18n="heroSub">Masuk sekali, terhubung ke LacakAduan, Chainly SuperApp, KampusKu, dan aplikasi Chainly lainnya — dengan persetujuan scope, 2FA, dan passkey.</p>
+      <ul class="hero-points">
+        <li data-i18n="heroP1">Authorization code + PKCE S256 untuk 9 aplikasi terdaftar</li>
+        <li data-i18n="heroP2">Kelola aplikasi terhubung, sesi, dan riwayat login</li>
+        <li data-i18n="heroP3">2FA TOTP, kode pemulihan, PIN, dan passkey WebAuthn</li>
+      </ul>
+      <div class="demo-box">
+        <strong data-i18n="demoTitle">Akun demo</strong>
+        <code>chainly@chainly.id / chainly-demo</code>
+        <button type="button" id="demoFill" class="btn btn-gold btn-sm" data-i18n="demoFill">Isi otomatis</button>
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <div class="tabs" role="tablist">
+        <button type="button" id="tabLogin" class="tab active" data-i18n="login">Masuk</button>
+        <button type="button" id="tabRegister" class="tab" data-i18n="register">Daftar</button>
+      </div>
+
+      <form id="loginForm" class="form">
+        <label><span data-i18n="email">Email</span>
+          <input type="email" id="loginEmail" autocomplete="email" required></label>
+        <label><span data-i18n="password">Kata sandi</span>
+          <input type="password" id="loginPassword" autocomplete="current-password" required></label>
+        <div id="totpStep" hidden>
+          <label><span data-i18n="totpCode">Kode 2FA (authenticator)</span>
+            <input type="text" id="loginTotp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+          <label><span data-i18n="recoveryCode">atau kode pemulihan</span>
+            <input type="text" id="loginRecovery" autocomplete="off" placeholder="XXXX-XXXX"></label>
+        </div>
+        <p class="form-error" id="loginError" hidden></p>
+        <button class="btn btn-gold btn-block" type="submit" data-i18n="login">Masuk</button>
+        <button class="btn btn-navy btn-block" type="button" id="passkeyLoginBtn">
+          <span aria-hidden="true">🔑</span> <span data-i18n="passkeyLogin">Masuk dengan Passkey</span>
+        </button>
+      </form>
+
+      <form id="registerForm" class="form" hidden>
+        <label><span data-i18n="fullName">Nama lengkap</span>
+          <input type="text" id="regName" autocomplete="name" required minlength="2"></label>
+        <label><span data-i18n="email">Email</span>
+          <input type="email" id="regEmail" autocomplete="email" required></label>
+        <label><span data-i18n="password">Kata sandi</span>
+          <input type="password" id="regPassword" autocomplete="new-password" required minlength="8"></label>
+        <p class="form-error" id="registerError" hidden></p>
+        <button class="btn btn-gold btn-block" type="submit" data-i18n="createAccount">Buat akun ChainlyID</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section id="viewDash" class="dash" hidden>
+    <nav class="dash-nav" role="tablist">
+      <button type="button" class="dash-tab active" data-tab="overview" data-i18n="tabOverview">Ringkasan</button>
+      <button type="button" class="dash-tab" data-tab="apps" data-i18n="tabApps">Aplikasi</button>
+      <button type="button" class="dash-tab" data-tab="security" data-i18n="tabSecurity">Keamanan</button>
+      <button type="button" class="dash-tab" data-tab="developers" data-i18n="tabDev">Developer</button>
+    </nav>
+    <p class="toast" id="toast" hidden></p>
+
+    <!-- Overview -->
+    <div class="panel" id="panel-overview">
+      <div class="profile-card">
+        <span class="profile-avatar" id="profileAvatar">C</span>
+        <div class="profile-meta">
+          <h2 id="profileName">—</h2>
+          <p id="profileEmail" class="muted">—</p>
+          <p class="badges">
+            <span class="badge badge-gold" id="pointsBadge">0 poin</span>
+            <span class="badge" id="totpBadge">2FA</span>
+            <span class="badge" id="passkeyBadge">Passkey</span>
+          </p>
+        </div>
+      </div>
+      <div class="card">
+        <h3 data-i18n="editProfile">Edit profil</h3>
+        <form id="profileForm" class="form inline-form">
+          <label><span data-i18n="fullName">Nama lengkap</span>
+            <input type="text" id="editName" required minlength="2"></label>
+          <button class="btn btn-navy" type="submit" data-i18n="save">Simpan</button>
+        </form>
+      </div>
+
+      <div class="card" id="photoCard">
+        <h3 data-i18n="photoTitle">Foto profil</h3>
+        <p class="muted" data-i18n="photoSub">Unggah foto (PNG/JPEG/WebP/GIF, maks 2 MB) — dipotong persegi otomatis — atau pilih gaya avatar inisial. Lalu tentukan aplikasi mana yang boleh menampilkan foto Anda (klaim picture).</p>
+        <div class="photo-layout">
+          <div>
+            <div class="photo-preview" id="photoPreview">C</div>
+            <p class="muted small" id="photoStatus"></p>
+          </div>
+          <div>
+            <form id="photoForm" class="form">
+              <label><span data-i18n="choosePhoto">Pilih foto</span>
+                <input type="file" id="photoFile" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+              <div class="app-actions">
+                <button class="btn btn-gold" type="submit" id="photoUploadBtn" disabled data-i18n="uploadPhoto">Unggah foto</button>
+                <button class="btn btn-danger" type="button" id="photoRemoveBtn" data-i18n="removePhoto">Hapus foto</button>
+              </div>
+            </form>
+            <h4 data-i18n="presetAvatar">Avatar preset</h4>
+            <div class="preset-row" id="presetRow"></div>
+            <h4 data-i18n="photoAppsTitle">Terapkan foto ke aplikasi</h4>
+            <p class="muted small" data-i18n="photoAppsSub">Hanya aplikasi terpilih yang menerima klaim picture di id_token/userinfo.</p>
+            <div class="check-grid" id="photoAppsGrid"></div>
+            <button class="btn btn-navy" type="button" id="photoAppsSave" data-i18n="savePhotoApps">Simpan pilihan aplikasi</button>
+          </div>
+        </div>
+      </div>
+      <div class="stat-grid" id="statGrid"></div>
+    </div>
+
+    <!-- Apps -->
+    <div class="panel" id="panel-apps" hidden>
+      <h2 data-i18n="appsTitle">Aplikasi ekosistem Chainly</h2>
+      <p class="muted" data-i18n="appsSub">Aplikasi yang terhubung dapat mengakses data sesuai scope yang Anda setujui. Cabut akses kapan saja.</p>
+      <div class="apps-grid" id="appsGrid"></div>
+    </div>
+
+    <!-- Security center -->
+    <div class="panel" id="panel-security" hidden>
+      <h2 data-i18n="securityTitle">Pusat keamanan akun</h2>
+
+      <div class="card" id="sec-email">
+        <h3 data-i18n="emailTitle">Alamat email</h3>
+        <p class="muted"><span data-i18n="currentEmail">Email saat ini</span>: <strong id="currentEmail">—</strong></p>
+        <form id="emailForm" class="form">
+          <label><span data-i18n="newEmail">Email baru</span>
+            <input type="email" id="newEmail" autocomplete="email" required></label>
+          <label><span data-i18n="confirmPassword">Konfirmasi kata sandi saat ini</span>
+            <input type="password" id="emailPassword" autocomplete="current-password" required></label>
+          <button class="btn btn-navy" type="submit" data-i18n="changeEmail">Ubah email</button>
+        </form>
+      </div>
+
+      <div class="card" id="sec-password">
+        <h3 data-i18n="passwordTitle">Kata sandi</h3>
+        <p class="muted" data-i18n="passwordNote">Mengubah kata sandi akan mengeluarkan (revoke) semua sesi lain. Sesi ini tetap aktif.</p>
+        <form id="passwordForm" class="form">
+          <label><span data-i18n="currentPassword">Kata sandi saat ini</span>
+            <input type="password" id="curPassword" autocomplete="current-password" required></label>
+          <label><span data-i18n="newPassword">Kata sandi baru</span>
+            <input type="password" id="newPassword" autocomplete="new-password" required minlength="8"></label>
+          <div class="strength"><div class="strength-bar" id="strengthBar"></div></div>
+          <p class="muted small" id="strengthLabel"></p>
+          <label><span data-i18n="confirmNewPassword">Ulangi kata sandi baru</span>
+            <input type="password" id="confirmPassword" autocomplete="new-password" required></label>
+          <p class="form-error" id="passwordError" hidden></p>
+          <button class="btn btn-navy" type="submit" data-i18n="changePassword">Ubah kata sandi</button>
+        </form>
+      </div>
+
+      <div class="card" id="sec-pin">
+        <h3>PIN</h3>
+        <p class="muted" id="pinStatus"></p>
+        <form id="pinForm" class="form inline-form">
+          <label><span data-i18n="pinLabel">PIN 6 digit</span>
+            <input type="password" id="pinInput" inputmode="numeric" maxlength="6" pattern="\d{6}" required></label>
+          <button class="btn btn-navy" type="submit" data-i18n="setPin">Atur PIN</button>
+        </form>
+      </div>
+
+      <div class="card" id="sec-2fa">
+        <h3 data-i18n="totpTitle">Verifikasi dua langkah (2FA TOTP)</h3>
+        <p class="muted" id="totpStatus"></p>
+        <div id="totpOff">
+          <button type="button" class="btn btn-navy" id="totpSetupBtn" data-i18n="enable2fa">Aktifkan 2FA</button>
+          <div id="totpSetupBox" hidden>
+            <p data-i18n="totpScan">Pindai QR dengan aplikasi authenticator, atau masukkan kunci manual:</p>
+            <div class="totp-setup">
+              <img id="totpQr" alt="QR code 2FA" width="200" height="200">
+              <div>
+                <p class="muted small" data-i18n="manualKey">Kunci manual</p>
+                <code class="secret-code" id="totpSecret"></code>
+                <p class="muted small">otpauth URI</p>
+                <code class="secret-code small" id="totpUri"></code>
+              </div>
+            </div>
+            <form id="totpVerifyForm" class="form inline-form">
+              <label><span data-i18n="totpCode">Kode 2FA (authenticator)</span>
+                <input type="text" id="totpVerifyCode" inputmode="numeric" maxlength="6" required></label>
+              <button class="btn btn-gold" type="submit" data-i18n="verifyEnable">Verifikasi &amp; aktifkan</button>
+            </form>
+          </div>
+        </div>
+        <div id="totpOn" hidden>
+          <p><span data-i18n="backupRemaining">Kode pemulihan tersisa</span>: <strong id="backupRemaining">0</strong></p>
+          <form id="backupRegenForm" class="form">
+            <label><span data-i18n="confirmPassword">Konfirmasi kata sandi saat ini</span>
+              <input type="password" id="backupPassword" autocomplete="current-password" required></label>
+            <label><span data-i18n="totpCode">Kode 2FA (authenticator)</span>
+              <input type="text" id="backupTotp" inputmode="numeric" maxlength="6" required></label>
+            <button class="btn btn-ghost" type="submit" data-i18n="regenBackup">Buat ulang kode pemulihan</button>
+          </form>
+          <hr>
+          <form id="totpDisableForm" class="form">
+            <label><span data-i18n="confirmPassword">Konfirmasi kata sandi saat ini</span>
+              <input type="password" id="disablePassword" autocomplete="current-password" required></label>
+            <label><span data-i18n="totpCode">Kode 2FA (authenticator)</span>
+              <input type="text" id="disableTotp" inputmode="numeric" maxlength="6" required></label>
+            <button class="btn btn-danger" type="submit" data-i18n="disable2fa">Nonaktifkan 2FA</button>
+          </form>
+        </div>
+        <div id="backupCodesBox" hidden>
+          <h4 data-i18n="backupTitle">Kode pemulihan — simpan sekarang</h4>
+          <p class="muted" data-i18n="backupNote">Kode ini hanya ditampilkan sekali. Setiap kode hanya bisa dipakai satu kali untuk masuk jika authenticator tidak tersedia.</p>
+          <div class="backup-grid" id="backupCodes"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="copyBackupBtn" data-i18n="copy">Salin</button>
+        </div>
+      </div>
+
+      <div class="card" id="sec-passkeys">
+        <h3>Passkey (WebAuthn)</h3>
+        <p class="muted" data-i18n="passkeySub">Masuk tanpa kata sandi memakai sidik jari, wajah, atau kunci keamanan perangkat Anda.</p>
+        <div id="passkeyList"></div>
+        <form id="passkeyAddForm" class="form inline-form">
+          <label><span data-i18n="passkeyName">Nama passkey</span>
+            <input type="text" id="passkeyName" maxlength="60" placeholder="Laptop saya"></label>
+          <button class="btn btn-navy" type="submit" data-i18n="addPasskey">Tambah passkey</button>
+        </form>
+        <p class="muted small" id="passkeySupport"></p>
+      </div>
+
+      <div class="card" id="sec-sessions">
+        <h3 data-i18n="sessionsTitle">Sesi aktif</h3>
+        <div id="sessionsList"></div>
+      </div>
+
+      <div class="card" id="sec-history">
+        <h3 data-i18n="historyTitle">Riwayat login</h3>
+        <div class="history-tools">
+          <label><span data-i18n="filterApp">Filter aplikasi</span>
+            <select id="historyFilter"><option value="" data-i18n="allApps">Semua aplikasi</option></select></label>
+          <a class="btn btn-ghost btn-sm" id="historyExport" href="/api/activity/export.csv" download
+             data-i18n="exportCsv">Unduh CSV</a>
+        </div>
+        <div class="table-wrap"><table class="table" id="historyTable">
+          <thead><tr>
+            <th data-i18n="colTime">Waktu</th><th data-i18n="colApp">Aplikasi</th>
+            <th data-i18n="colEvent">Peristiwa</th><th data-i18n="colStatus">Status</th>
+            <th>IP</th><th>User agent</th>
+          </tr></thead><tbody></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- Developers -->
+    <div class="panel" id="panel-developers" hidden>
+      <h2 data-i18n="devTitle">Registri client OAuth</h2>
+      <p class="muted" data-i18n="devSub">Client publik (tanpa client secret) dengan PKCE S256 wajib. Discovery: </p>
+      <p><code id="discoveryUrl">/.well-known/openid-configuration</code></p>
+      <div id="clientsList"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>ChainlyID · <span data-i18n="footerNote">Satu identitas untuk ekosistem Chainly</span> ·
+  <a href="/.well-known/openid-configuration">OIDC Discovery</a> · <a href="/health">Health</a></p>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

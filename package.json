@@ -1,0 +1,30 @@
+{
+  "name": "chainlyid-sso-portal",
+  "version": "1.0.0",
+  "description": "ChainlyID \u2014 OAuth2/OIDC-style SSO identity provider and account portal for the Chainly ecosystem.",
+  "main": "server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "oauth2",
+    "oidc",
+    "sso",
+    "pkce",
+    "express",
+    "sqlite",
+    "identity"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "@simplewebauthn/server": "^14.2.1",
+    "qrcode": "^1.5.4"
+  }
+}
