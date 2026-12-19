@@ -692,8 +692,94 @@ function createApp(options = {}) {
       .run(verification.authenticationInfo.newCounter, nowIso(), stored.id);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(stored.user_id);
     createSession(req, res, user.id);
+    markVerified(req, res, user.id, Boolean(req.body?.trustDevice));
     logActivity(user.id, 'portal', 'passkey_login', 'success', req);
     res.json({ user: publicUser(user, req) });
+  });
+
+
+  /* ---------- Authorization verification gate (passkey or email code) ---------- */
+  const verifyCodes = new Map(); // userId -> {hash, exp, attempts, sentAt}
+  const verifiedUntil = new Map(); // session token hash -> exp
+  const trustedDevices = new Map(); // token hash -> {userId, exp}
+  const sessionKey = (req) => {
+    const m = String(req.headers.cookie || '').match(/chainlyid_session=([^;]+)/);
+    return m ? sha256hex(decodeURIComponent(m[1])) : null;
+  };
+  const isVerified = (req, userId) => {
+    const key = sessionKey(req);
+    if (key && (verifiedUntil.get(key) || 0) > Date.now()) return true;
+    const tm = String(req.headers.cookie || '').match(/chainlyid_trusted=([^;]+)/);
+    if (tm) {
+      const t = trustedDevices.get(sha256hex(decodeURIComponent(tm[1])));
+      if (t && t.userId === userId && t.exp > Date.now()) return true;
+    }
+    return false;
+  };
+  const markVerified = (req, res, userId, trustDevice) => {
+    const key = sessionKey(req);
+    if (key) verifiedUntil.set(key, Date.now() + 10 * 60 * 1000);
+    if (trustDevice) {
+      const token = randomToken(32);
+      trustedDevices.set(sha256hex(token), { userId, exp: Date.now() + 30 * 864e5 });
+      res.append('Set-Cookie',
+        `chainlyid_trusted=${encodeURIComponent(token)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax`);
+    }
+  };
+
+  app.post('/api/authorize/verify/start', requireAuth, authLimit, async (req, res) => {
+    const u = req.auth.user;
+    const passkeyCount = db.prepare(
+      'SELECT COUNT(*) AS n FROM passkey_credentials WHERE user_id = ?').get(u.id).n;
+    if (passkeyCount > 0) {
+      return res.json({ method: 'passkey', email: u.email,
+        message: 'Verify with your registered passkey, or request an email code fallback.' });
+    }
+    const prev = verifyCodes.get(u.id);
+    if (prev && Date.now() - prev.sentAt < 60 * 1000) {
+      return fail(res, 429, 'resend_cooldown', 'Wait 60 seconds before requesting a new code.');
+    }
+    const code = String(crypto.randomInt(100000, 1000000));
+    verifyCodes.set(u.id, { hash: sha256hex(code), exp: Date.now() + 10 * 60 * 1000,
+      attempts: 0, sentAt: Date.now() });
+    let firebase = 'not_configured';
+    if (process.env.FIREBASE_API_KEY) {
+      try {
+        const r = await fetch(
+          `https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${process.env.FIREBASE_API_KEY}`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ requestType: 'EMAIL_SIGNIN', email: u.email,
+              continueUrl: `${issuerOf(req)}/` }) });
+        firebase = r.ok ? 'sent' : `rejected_${r.status}`;
+      } catch { firebase = 'unreachable'; }
+    }
+    logActivity(u.id, 'portal', 'authorize_verify_start', 'success', req);
+    const body = { method: 'email', email: u.email, expiresInSeconds: 600, firebase };
+    if (firebase !== 'sent') {
+      // Honest demo mode: no real email was delivered.
+      body.demoCode = code;
+      body.message = 'Demo mode: email not delivered (Firebase Email Link not configured/enabled). Use demoCode.';
+      console.log(`[chainlyid] authorize verification code for ${u.email}: ${code} (demo)`);
+    }
+    res.json(body);
+  });
+
+  app.post('/api/authorize/verify/confirm', requireAuth, authLimit, (req, res) => {
+    const u = req.auth.user;
+    const entry = verifyCodes.get(u.id);
+    if (!entry) return fail(res, 400, 'no_code', 'Request a verification code first.');
+    if (Date.now() > entry.exp) { verifyCodes.delete(u.id);
+      return fail(res, 401, 'code_expired', 'Code expired (10 minutes). Request a new one.'); }
+    if (entry.attempts >= 5) return fail(res, 429, 'too_many_attempts', 'Too many attempts. Request a new code.');
+    if (sha256hex(String(req.body?.code || '').trim()) !== entry.hash) {
+      entry.attempts += 1;
+      logActivity(u.id, 'portal', 'authorize_verify_failed', 'failed', req);
+      return fail(res, 401, 'invalid_code', `Wrong code. ${5 - entry.attempts} attempts left.`);
+    }
+    verifyCodes.delete(u.id);
+    markVerified(req, res, u.id, Boolean(req.body?.trustDevice));
+    logActivity(u.id, 'portal', 'authorize_verified', 'success', req);
+    res.json({ ok: true, verified: true });
   });
 
   /* ---------- OAuth2 / OIDC ---------- */
@@ -775,6 +861,12 @@ function createApp(options = {}) {
     const { client, scopes } = check;
     const redirect = new URL(req.body.redirect_uri);
     if (req.body.state) redirect.searchParams.set('state', req.body.state);
+    if (req.body.decision === 'approve' && !isVerified(req, auth.user.id)) {
+      logActivity(auth.user.id, client.client_id, 'authorize_verify_required', 'denied', req);
+      return res.status(403).type('html').send(errorPage('verification_required',
+        'Verifikasi diperlukan sebelum menyetujui: gunakan passkey terdaftar atau kode email ' +
+        'via POST /api/authorize/verify/start lalu /api/authorize/verify/confirm, kemudian setujui lagi.'));
+    }
     if (req.body.decision !== 'approve') {
       redirect.searchParams.set('error', 'access_denied');
       redirect.searchParams.set('error_description', 'The user denied the request.');

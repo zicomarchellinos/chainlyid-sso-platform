@@ -63,6 +63,12 @@ function authorizeUrl({ clientId = 'lacakaduan', redirectUri, scope = 'openid pr
   return { url: `/oauth/authorize?${params}`, verifier: v, params };
 }
 async function approve(c, params) {
+  const start = await c.json('/api/authorize/verify/start', { method: 'POST', body: {} });
+  if (start.data.demoCode) {
+    const conf = await c.json('/api/authorize/verify/confirm',
+      { method: 'POST', body: { code: start.data.demoCode } });
+    assert.equal(conf.res.status, 200, JSON.stringify(conf.data));
+  }
   const body = new URLSearchParams({ ...Object.fromEntries(params), decision: 'approve' });
   return c.req('/oauth/authorize/decision', {
     method: 'POST', body,
@@ -445,4 +451,25 @@ test('PIN set + verify; developer client registry lists 9 clients', async () => 
   const belajarku = clients.data.clients.find((x) => x.clientId === 'belajarku');
   assert.ok(belajarku.redirectUris.includes('https://zmsg.my.id/belajarku/'));
   assert.ok(belajarku.redirectUris.some((u) => u.startsWith('http://localhost:3000/')));
+});
+
+
+test('authorize verification gate: approve blocked, wrong code rejected, correct code approves', async () => {
+  const { c } = await registerUser();
+  const { params } = authorizeUrl();
+  const blockedBody = new URLSearchParams({ ...Object.fromEntries(params), decision: 'approve' });
+  const blocked = await c.req('/oauth/authorize/decision', { method: 'POST', body: blockedBody,
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+  assert.equal(blocked.status, 403);
+  const start = await c.json('/api/authorize/verify/start', { method: 'POST', body: {} });
+  assert.equal(start.data.method, 'email');
+  assert.ok(start.data.demoCode, 'demo code issued when Firebase not configured');
+  const wrong = await c.json('/api/authorize/verify/confirm',
+    { method: 'POST', body: { code: '000000' === start.data.demoCode ? '111111' : '000000' } });
+  assert.equal(wrong.res.status, 401);
+  const ok = await c.json('/api/authorize/verify/confirm',
+    { method: 'POST', body: { code: start.data.demoCode, trustDevice: true } });
+  assert.equal(ok.res.status, 200);
+  const decision = await approve(c, params);
+  assert.equal(decision.status, 302);
 });

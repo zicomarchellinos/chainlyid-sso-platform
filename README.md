@@ -25,6 +25,13 @@ apps and login activity, so the dashboard is alive on first run.
 - `GET /oauth/authorize` — validates `client_id`, exact `redirect_uri`, scopes
   (`openid profile email points`), `state`, mandatory PKCE S256; bilingual
   consent screen (approve / deny → `error=access_denied`).
+- **Verification gate before approval** — approving requires a fresh verification:
+  registered passkey (WebAuthn assertion) or a 6-digit email code
+  (`POST /api/authorize/verify/start` → `/confirm`; 10-minute expiry, 5 attempts,
+  60-second resend cooldown). Email delivery uses Firebase Auth when
+  `FIREBASE_API_KEY` is configured; otherwise the code is logged/returned as a
+  clearly-labeled demo code (no email is claimed sent). Optional
+  "trust this device" cookie skips verification for 30 days.
 - Authorization codes: single-use, 5-minute expiry, stored hashed.
 - `POST /oauth/token` — `authorization_code` + `code_verifier` exchange and
   `refresh_token` grant with **rotation** (old refresh token is revoked).
