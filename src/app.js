@@ -13,6 +13,7 @@ const {
   signJwt, verifyJwt, decodeJwt, verifyPkce,
   newTotpSecret, verifyTotp,
 } = require('./crypto');
+const { passwordPolicy, nextLockout, deviceLabel } = require('./security');
 
 const SESSION_COOKIE = 'chainlyid_session';
 const SESSION_DAYS = 7;
@@ -122,7 +123,9 @@ function createApp(options = {}) {
     db.prepare('INSERT INTO sessions (id,token_hash,user_id,ip,user_agent,created_at,last_seen_at,expires_at) VALUES (?,?,?,?,?,?,?,?)')
       .run(id, sha256hex(token), userId, clientIp(req),
         String(req.headers['user-agent'] || '').slice(0, 300) || null,
-        nowIso(), nowIso(), new Date(Date.now() + SESSION_DAYS * 864e5).toISOString());
+        nowIso(), nowIso(),
+        new Date(Date.now() + Math.min(SESSION_DAYS * 864e5,
+          (getSettings(userId).session_timeout_min || 10080) * 60000)).toISOString());
     const secure = req.secure || process.env.COOKIE_SECURE === '1';
     res.set('Set-Cookie',
       `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; ` +
@@ -160,6 +163,78 @@ function createApp(options = {}) {
     return true;
   }
 
+  /* ---------- extra security helpers ---------- */
+  const getSettings = (userId) => db.prepare(
+    'SELECT * FROM security_settings WHERE user_id = ?').get(userId) ||
+    { session_timeout_min: 10080, login_alerts: 1, password_changed_at: null, pw_score: null };
+  const saveSettings = (userId, patch) => {
+    const cur = getSettings(userId);
+    const next = { ...cur, ...patch };
+    db.prepare(`INSERT INTO security_settings
+      (user_id,session_timeout_min,login_alerts,password_changed_at,pw_score)
+      VALUES (?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET
+      session_timeout_min=excluded.session_timeout_min, login_alerts=excluded.login_alerts,
+      password_changed_at=excluded.password_changed_at, pw_score=excluded.pw_score`)
+      .run(userId, next.session_timeout_min, next.login_alerts,
+        next.password_changed_at, next.pw_score);
+    return next;
+  };
+  function generateRecoveryCodes(userId) {
+    db.prepare('DELETE FROM recovery_codes WHERE user_id = ?').run(userId);
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const codes = [];
+    const ins = db.prepare('INSERT INTO recovery_codes (id,user_id,code_hash,created_at) VALUES (?,?,?,?)');
+    for (let i = 0; i < 10; i++) {
+      const raw = Array.from(crypto.randomBytes(12), (b) => alphabet[b % alphabet.length]).join('');
+      codes.push(`${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`);
+      ins.run(newId('rec'), userId, sha256hex(raw), nowIso());
+    }
+    return codes;
+  }
+  function consumeRecoveryCode(userId, input) {
+    const raw = String(input || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (raw.length !== 12) return false;
+    const row = db.prepare('SELECT * FROM recovery_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL')
+      .get(userId, sha256hex(raw));
+    if (!row) return false;
+    db.prepare('UPDATE recovery_codes SET used_at = ? WHERE id = ?').run(nowIso(), row.id);
+    return true;
+  }
+  const lockoutOf = (email) => db.prepare('SELECT * FROM login_lockouts WHERE email = ?').get(email);
+  function recordLoginFail(email) {
+    const cur = lockoutOf(email);
+    const next = nextLockout(cur ? { fails: cur.fails, level: cur.level } : null);
+    db.prepare(`INSERT INTO login_lockouts (email,fails,level,locked_until) VALUES (?,?,?,?)
+      ON CONFLICT(email) DO UPDATE SET fails=excluded.fails, level=excluded.level,
+      locked_until=excluded.locked_until`).run(email, next.fails, next.level, next.lockedUntil);
+    return next;
+  }
+  function noteDevice(user, req) {
+    const ua = String(req.headers['user-agent'] || '');
+    const fp = sha256hex([ua, clientIp(req) || ''].join('|')).slice(0, 32);
+    const known = db.prepare('SELECT * FROM known_devices WHERE user_id = ?').all(user.id);
+    const seen = known.find((d) => d.fingerprint === fp);
+    const isNew = !seen && known.length > 0;
+    if (seen) db.prepare('UPDATE known_devices SET last_seen_at = ? WHERE id = ?').run(nowIso(), seen.id);
+    else db.prepare('INSERT INTO known_devices (id,user_id,fingerprint,label,first_seen_at,last_seen_at) VALUES (?,?,?,?,?,?)')
+      .run(newId('dev'), user.id, fp, deviceLabel(ua), nowIso(), nowIso());
+    if (isNew) {
+      logActivity(user.id, 'portal', 'suspicious_new_device', 'success', req);
+      if (getSettings(user.id).login_alerts) {
+        db.prepare('INSERT INTO security_alerts (id,user_id,type,detail,created_at) VALUES (?,?,?,?,?)')
+          .run(newId('al'), user.id, 'new-device',
+            `Login from a new device: ${deviceLabel(ua)} (email alert simulated in demo)`, nowIso());
+      }
+    }
+    return isNew;
+  }
+  const stepUpOk = (req) => {
+    const u = req.auth.user;
+    if (verifySecret(String(req.body?.password || ''), u.password_hash)) return true;
+    if (u.totp_enabled && verifyTotp(u.totp_secret, String(req.body?.totp || req.body?.code || ''))) return true;
+    return false;
+  };
+
   /* ---------- health & discovery ---------- */
   app.get('/health', (req, res) => res.json({ status: 'ok', service: 'chainlyid', time: nowIso() }));
   app.get('/.well-known/openid-configuration', (req, res) => {
@@ -195,13 +270,16 @@ function createApp(options = {}) {
     const password = String(req.body?.password || '');
     if (name.length < 2 || name.length > 80) return fail(res, 400, 'invalid_name', 'Name must be 2-80 characters.');
     if (!isEmail(email)) return fail(res, 400, 'invalid_email', 'A valid email is required.');
-    if (password.length < 8) return fail(res, 400, 'weak_password', 'Password must be at least 8 characters.');
+    const pol = passwordPolicy(password, { email, name });
+    if (!pol.ok) return fail(res, 400, 'weak_password', `Password rejected: ${pol.errors.join(', ')}.`);
     if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
       return fail(res, 409, 'email_taken', 'That email is already registered.');
     }
     const user = { id: newId('usr'), email, name, points: 500, created_at: nowIso() };
     db.prepare('INSERT INTO users (id,email,name,password_hash,points,created_at) VALUES (?,?,?,?,?,?)')
       .run(user.id, email, name, hashSecret(password), user.points, user.created_at);
+    saveSettings(user.id, { pw_score: pol.score, password_changed_at: nowIso() });
+    noteDevice({ id: user.id }, req);
     createSession(req, res, user.id);
     logActivity(user.id, 'portal', 'register', 'success', req);
     res.status(201).json({ user: publicUser({ ...user, pin_hash: null, totp_enabled: 0, applied_apps: '[]' }, req) });
@@ -210,16 +288,41 @@ function createApp(options = {}) {
   app.post('/api/auth/login', authLimit, (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password || '');
+    const lock = lockoutOf(email);
+    if (lock && lock.locked_until > Date.now()) {
+      return res.status(429).json({ error: 'account_locked',
+        message: 'Too many failed attempts. Try again later.',
+        retryAfterSec: Math.ceil((lock.locked_until - Date.now()) / 1000) });
+    }
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const recoveryOnly = String(req.body?.recoveryCode || '').trim();
+    if (user && !password && recoveryOnly) {
+      if (!consumeRecoveryCode(user.id, recoveryOnly)) {
+        recordLoginFail(email);
+        logActivity(user.id, 'portal', 'login_failed', 'failed', req);
+        return fail(res, 401, 'invalid_recovery_code', 'Recovery code is wrong or already used.');
+      }
+      db.prepare('DELETE FROM login_lockouts WHERE email = ?').run(email);
+      noteDevice(user, req);
+      createSession(req, res, user.id);
+      logActivity(user.id, 'portal', 'recovery_code_used', 'success', req);
+      return res.json({ user: publicUser(user, req) });
+    }
     if (!user || !verifySecret(password, user.password_hash)) {
+      const next = recordLoginFail(email);
       if (user) logActivity(user.id, 'portal', 'login_failed', 'failed', req);
+      if (next.lockedUntil > Date.now()) {
+        return res.status(429).json({ error: 'account_locked',
+          message: 'Too many failed attempts. Try again later.',
+          retryAfterSec: Math.ceil((next.lockedUntil - Date.now()) / 1000) });
+      }
       return fail(res, 401, 'invalid_credentials', 'Email or password is incorrect.');
     }
     if (user.totp_enabled) {
       const code = String(req.body?.totp || req.body?.code || '').trim();
       const recovery = String(req.body?.recoveryCode || '').trim();
       const okTotp = code && verifyTotp(user.totp_secret, code);
-      const okRecovery = !okTotp && recovery && consumeBackupCode(user.id, recovery);
+      const okRecovery = !okTotp && recovery && (consumeRecoveryCode(user.id, recovery) || consumeBackupCode(user.id, recovery));
       if (!okTotp && !okRecovery) {
         if (code || recovery) logActivity(user.id, 'portal', 'login_failed_2fa', 'failed', req);
         return res.status(401).json({
@@ -229,6 +332,8 @@ function createApp(options = {}) {
       }
       if (okRecovery) logActivity(user.id, 'portal', 'recovery_code_used', 'success', req);
     }
+    db.prepare('DELETE FROM login_lockouts WHERE email = ?').run(email);
+    noteDevice(user, req);
     createSession(req, res, user.id);
     logActivity(user.id, 'portal', 'login', 'success', req);
     res.json({ user: publicUser(user, req) });
@@ -394,14 +499,21 @@ function createApp(options = {}) {
     if (!verifySecret(current, req.auth.user.password_hash)) {
       return fail(res, 401, 'invalid_password', 'Current password is incorrect.');
     }
-    if (next.length < 8) return fail(res, 400, 'weak_password', 'New password must be at least 8 characters.');
+    const pol = passwordPolicy(next, req.auth.user);
+    if (!pol.ok) return fail(res, 400, 'weak_password', `New password rejected: ${pol.errors.join(', ')}.`);
     if (confirm !== undefined && String(confirm) !== next) {
       return fail(res, 400, 'password_mismatch', 'New password and confirmation do not match.');
     }
-    if (verifySecret(next, req.auth.user.password_hash)) {
-      return fail(res, 400, 'password_reused', 'New password must differ from the current password.');
+    const history = db.prepare('SELECT password_hash FROM password_history WHERE user_id = ? ORDER BY created_at DESC LIMIT 5')
+      .all(req.auth.user.id).map((r) => r.password_hash);
+    if (verifySecret(next, req.auth.user.password_hash) ||
+        history.some((h) => verifySecret(next, h))) {
+      return fail(res, 400, 'password_reused', 'New password must differ from your current and previous passwords.');
     }
+    db.prepare('INSERT INTO password_history (id,user_id,password_hash,created_at) VALUES (?,?,?,?)')
+      .run(newId('pwh'), req.auth.user.id, req.auth.user.password_hash, nowIso());
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashSecret(next), req.auth.user.id);
+    saveSettings(req.auth.user.id, { pw_score: pol.score, password_changed_at: nowIso() });
     const revoked = db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?')
       .run(req.auth.user.id, req.auth.session.id).changes;
     logActivity(req.auth.user.id, 'portal', 'password_changed', 'success', req);
@@ -497,6 +609,107 @@ function createApp(options = {}) {
     res.send(lines.join('\n') + '\n');
   });
 
+  /* ---------- extra security: checkup, recovery, settings, export ---------- */
+  app.get('/api/me/security', requireAuth, (req, res) => {
+    const u = req.auth.user;
+    const settings = getSettings(u.id);
+    const recoveryRemaining = db.prepare(
+      'SELECT COUNT(*) AS n FROM recovery_codes WHERE user_id = ? AND used_at IS NULL').get(u.id).n;
+    const passkeyCount = db.prepare(
+      'SELECT COUNT(*) AS n FROM passkey_credentials WHERE user_id = ?').get(u.id).n;
+    const sessionCount = db.prepare(
+      'SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires_at > ?').get(u.id, nowIso()).n;
+    const suspicious = db.prepare(
+      `SELECT COUNT(*) AS n FROM login_activity WHERE user_id = ? AND
+       event IN ('suspicious_new_device','login_failed') AND created_at > ?`)
+      .get(u.id, new Date(Date.now() - 7 * 864e5).toISOString()).n;
+    const pwAgeDays = settings.password_changed_at
+      ? Math.floor((Date.now() - Date.parse(settings.password_changed_at)) / 864e5) : null;
+    const items = [
+      { key: 'password', ok: (settings.pw_score || 0) >= 3 && pwAgeDays !== null && pwAgeDays <= 180, weight: 20 },
+      { key: 'totp', ok: Boolean(u.totp_enabled), weight: 20 },
+      { key: 'passkey', ok: passkeyCount > 0, weight: 15 },
+      { key: 'recoveryCodes', ok: recoveryRemaining >= 5, weight: 15 },
+      { key: 'sessions', ok: sessionCount <= 3, weight: 10 },
+      { key: 'suspicious', ok: suspicious === 0, weight: 10 },
+      { key: 'loginAlerts', ok: Boolean(settings.login_alerts), weight: 5 },
+      { key: 'sessionTimeout', ok: settings.session_timeout_min <= 60, weight: 5 },
+    ];
+    res.json({
+      score: items.reduce((a, i) => a + (i.ok ? i.weight : 0), 0),
+      items, recoveryCodesRemaining: recoveryRemaining, passkeyCount, sessionCount,
+      settings: { sessionTimeoutMin: settings.session_timeout_min,
+        loginAlerts: Boolean(settings.login_alerts) },
+      alerts: db.prepare('SELECT id,type,detail,read_at,created_at FROM security_alerts WHERE user_id = ? ORDER BY created_at DESC LIMIT 20')
+        .all(u.id).map((a) => ({ id: a.id, type: a.type, detail: a.detail,
+          read: Boolean(a.read_at), createdAt: a.created_at })),
+      devices: db.prepare('SELECT label,first_seen_at,last_seen_at FROM known_devices WHERE user_id = ? ORDER BY last_seen_at DESC')
+        .all(u.id).map((d) => ({ label: d.label, firstSeenAt: d.first_seen_at, lastSeenAt: d.last_seen_at })),
+    });
+  });
+  app.post('/api/me/security/alerts/read', requireAuth, (req, res) => {
+    db.prepare('UPDATE security_alerts SET read_at = ? WHERE user_id = ? AND read_at IS NULL')
+      .run(nowIso(), req.auth.user.id);
+    res.json({ ok: true });
+  });
+  app.post('/api/me/recovery-codes', requireAuth, authLimit, (req, res) => {
+    if (!stepUpOk(req)) {
+      return fail(res, 401, 'step_up_required', 'Confirm your password or TOTP code to generate recovery codes.');
+    }
+    const recoveryCodes = generateRecoveryCodes(req.auth.user.id);
+    logActivity(req.auth.user.id, 'portal', 'recovery_codes_generated', 'success', req);
+    res.json({ ok: true, recoveryCodes, remaining: recoveryCodes.length });
+  });
+  app.put('/api/me/security/settings', requireAuth, (req, res) => {
+    const patch = {};
+    if (req.body?.sessionTimeoutMin !== undefined) {
+      const v = Number(req.body.sessionTimeoutMin);
+      if (![15, 60, 10080].includes(v)) return fail(res, 400, 'invalid_timeout', 'sessionTimeoutMin must be 15, 60, or 10080.');
+      patch.session_timeout_min = v;
+    }
+    if (req.body?.loginAlerts !== undefined) patch.login_alerts = req.body.loginAlerts ? 1 : 0;
+    const next = saveSettings(req.auth.user.id, patch);
+    logActivity(req.auth.user.id, 'portal', 'security_settings_changed', 'success', req);
+    res.json({ ok: true, settings: { sessionTimeoutMin: next.session_timeout_min,
+      loginAlerts: Boolean(next.login_alerts) } });
+  });
+  app.post('/api/sessions/revoke-all', requireAuth, authLimit, (req, res) => {
+    if (!stepUpOk(req)) {
+      return fail(res, 401, 'step_up_required', 'Confirm your password or TOTP code to sign out everywhere.');
+    }
+    const revoked = db.prepare('DELETE FROM sessions WHERE user_id = ?').run(req.auth.user.id).changes;
+    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?').run(req.auth.user.id);
+    logActivity(req.auth.user.id, 'portal', 'sessions_revoked_all', 'success', req);
+    res.set('Set-Cookie', `${SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`);
+    res.json({ ok: true, revoked });
+  });
+  app.post('/api/me/export', requireAuth, authLimit, (req, res) => {
+    if (!stepUpOk(req)) {
+      return fail(res, 401, 'step_up_required', 'Confirm your password or TOTP code to export account data.');
+    }
+    const u = req.auth.user;
+    res.json({
+      exportedAt: nowIso(),
+      account: { id: u.id, name: u.name, email: u.email, createdAt: u.created_at },
+      settings: getSettings(u.id),
+      sessions: db.prepare('SELECT id,ip,user_agent,created_at,last_seen_at,expires_at FROM sessions WHERE user_id = ?').all(u.id),
+      devices: db.prepare('SELECT label,first_seen_at,last_seen_at FROM known_devices WHERE user_id = ?').all(u.id),
+      alerts: db.prepare('SELECT type,detail,created_at FROM security_alerts WHERE user_id = ?').all(u.id),
+      activity: activityQuery(req),
+    });
+  });
+  app.delete('/api/me', requireAuth, authLimit, (req, res) => {
+    if (String(req.body?.confirm || '') !== 'DELETE') {
+      return fail(res, 400, 'confirm_required', 'Type DELETE to confirm account deletion.');
+    }
+    if (!stepUpOk(req)) {
+      return fail(res, 401, 'step_up_required', 'Confirm your password or TOTP code to delete the account.');
+    }
+    db.prepare('DELETE FROM users WHERE id = ?').run(req.auth.user.id);
+    res.set('Set-Cookie', `${SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`);
+    res.json({ ok: true, deleted: true });
+  });
+
   /* Sessions */
   app.get('/api/sessions', requireAuth, (req, res) => {
     const rows = db.prepare(
@@ -506,7 +719,7 @@ function createApp(options = {}) {
       sessions: rows.map((s) => ({
         id: s.id, ip: s.ip, userAgent: s.user_agent, createdAt: s.created_at,
         lastSeenAt: s.last_seen_at, expiresAt: s.expires_at,
-        current: s.id === req.auth.session.id,
+        current: s.id === req.auth.session.id, device: deviceLabel(s.user_agent),
       })),
     });
   });

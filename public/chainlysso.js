@@ -8,12 +8,13 @@
    dikenali di mana-mana; perubahan profil & logout menyebar via event "storage". */
 (function () {
   "use strict";
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.0";
   var K_SESS = "chainlysso.session.v1", K_PROF = "chainlysso.profile.v1",
       K_ACCESS = "chainlysso.access.v1", K_LOGOUT = "chainlysso.logout.v1";
   var L_SESS = "chainlyid_session", L_PROF = "chainlyid_profile",
       L_ACC = "chainlyid_account", L_ACT = "chainlyid_activity";
   var TTL = 7 * 24 * 3600 * 1000;
+  var K_EPOCH = "chainlysso.epoch.v1", K_SEC = "chainlyid_security";
   var script = document.currentScript;
   var APP = (script && script.getAttribute("data-app")) ||
             (location.pathname.split("/").filter(Boolean)[0] || "portal");
@@ -27,9 +28,26 @@
   function account() { var a = read(L_ACC); return a && a.email ? a : null; }
   function profile() { return read(K_PROF) || read(L_PROF) || {}; }
 
+  function djb2(str){var h=5381;for(var i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return "djb2-"+h.toString(16)}
+  function security(){ return read(K_SEC) || {}; }
+  function sessionValid(s) {
+    if (!s || !s.email) return false;
+    var now = Date.now();
+    if (s.expiresAt && now > s.expiresAt) return false;
+    var epoch = read(K_EPOCH);
+    if (epoch && s.epoch && s.epoch !== epoch) return false; // logout-all merotasi epoch
+    var sec = security();
+    if (s.sid && Array.isArray(sec.revokedSids) && sec.revokedSids.indexOf(s.sid) >= 0) return false;
+    if (s.integrity && s.sid && s.expiresAt &&
+        s.integrity !== djb2([s.email, s.sid, s.expiresAt, s.epoch].join("|"))) return false;
+    var timeoutMin = sec.settings && sec.settings.timeoutMin;
+    if (timeoutMin && timeoutMin < 10080 && s.lastActivity &&
+        now - s.lastActivity > timeoutMin * 60000) return false; // idle timeout
+    return true;
+  }
   function currentUser() {
     var s = read(K_SESS);
-    if (s && s.expiresAt && Date.now() > s.expiresAt) { expire(); return null; }
+    if (s && s.email && !sessionValid(s)) { expire(); return null; }
     if (!s || !s.email) { // adopsi sesi lama dari portal/demo lama
       var l = legacySession();
       if (l) { s = adopt(l); }
@@ -47,14 +65,21 @@
   }
   function adopt(l) {
     var now = Date.now();
-    var s = { id: l.email, email: l.email, name: l.name || l.email, photo: l.photo || null,
+    var sec = security();
+    var timeoutMs = ((sec.settings && sec.settings.timeoutMin) || 10080) * 60000;
+    var s = { id: l.email, sid: l.sid || null, epoch: l.epoch || read(K_EPOCH) || null,
+      email: l.email, name: l.name || l.email, photo: l.photo || null,
       provider: l.via || "ChainlySSO", issuedAt: l.loginAt || new Date(now).toISOString(),
-      expiresAt: now + TTL };
+      expiresAt: l.expiresAt || now + Math.min(TTL, timeoutMs), lastActivity: now };
+    if (s.sid && s.expiresAt)
+      s.integrity = djb2([s.email, s.sid, s.expiresAt, s.epoch].join("|"));
+    if (!sessionValid(s)) { expire(); return null; }
     write(K_SESS, s); return s;
   }
   function mirror(s) { // tulis balik ke kunci lama supaya demo lama sinkron
     if (!s) { write(L_SESS, null); return; }
-    write(L_SESS, { email: s.email, name: s.name, loginAt: s.issuedAt, via: "ChainlySSO" });
+    write(L_SESS, { email: s.email, name: s.name, loginAt: s.issuedAt, via: "ChainlySSO",
+      sid: s.sid || null, epoch: s.epoch || null, expiresAt: s.expiresAt || null });
   }
   function expire() {
     write(K_SESS, null); write(L_SESS, null);
@@ -67,6 +92,12 @@
       "&redirect=" + encodeURIComponent(back) + "&scope=openid%20profile%20email";
   }
   function logout() {
+    var s = read(K_SESS);
+    if (s && s.sid) { var sec = security();
+      sec.revokedSids = (Array.isArray(sec.revokedSids) ? sec.revokedSids : []).concat([s.sid]).slice(-100);
+      sec.sessions = (Array.isArray(sec.sessions) ? sec.sessions : []).filter(function (x) { return x.sid !== s.sid; });
+      write(K_SEC, sec); }
+    write(K_EPOCH, "ep_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
     write(K_SESS, null); write(L_SESS, null);
     write(K_LOGOUT, { at: Date.now(), from: APP }); // tab/app lain ikut keluar
     emit(); renderChip();
@@ -162,7 +193,7 @@
   }
 
   window.addEventListener("storage", function (e) {
-    if ([K_SESS, K_PROF, K_LOGOUT, L_SESS, L_PROF, L_ACC].indexOf(e.key) >= 0) {
+    if ([K_SESS, K_PROF, K_LOGOUT, K_EPOCH, K_SEC, L_SESS, L_PROF, L_ACC].indexOf(e.key) >= 0) {
       // sesi lama berubah (login/logout di portal atau demo lama) -> cerminkan
       if (e.key === L_SESS) { var l = legacySession(); if (l) adopt(l); else write(K_SESS, null); }
       if (e.key === L_PROF && e.newValue) write(K_PROF, read(L_PROF));
@@ -177,6 +208,25 @@
     onChange: function (fn) { listeners.push(fn); fn(currentUser()); }
   };
 
+  var lastTouch = 0;
+  function touch() {
+    var now = Date.now(); if (now - lastTouch < 30000) return; lastTouch = now;
+    var s = read(K_SESS); if (!s || !s.email) return;
+    if (!sessionValid(s)) { expire(); renderChip(); return; }
+    s.lastActivity = now; write(K_SESS, s);
+    var sec = security();
+    if (s.sid && Array.isArray(sec.sessions)) {
+      var changed = false;
+      sec.sessions.forEach(function (x) { if (x.sid === s.sid) { x.lastActive = new Date(now).toISOString(); changed = true; } });
+      if (changed) write(K_SEC, sec);
+    }
+  }
+  ["click", "keydown", "touchstart"].forEach(function (ev) {
+    document.addEventListener(ev, touch, { passive: true }); });
+  setInterval(function () {
+    var s = read(K_SESS);
+    if (s && s.email && !sessionValid(s)) { expire(); renderChip(); }
+  }, 30000);
   function init() {
     var u = currentUser();
     if (u) { var s = read(K_SESS); mirror(s); reportAccess(); }

@@ -66,7 +66,23 @@ apps and login activity, so the dashboard is alive on first run.
     (discoverable credentials), via `@simplewebauthn/server`; challenges are
     server-side, single-use, 5-minute expiry; credential public keys and
     counters stored server-side.
-  - *Sessions* — active sessions list, revoke any session.
+  - *Sessions* — active sessions list with device labels, revoke any session,
+    step-up-confirmed "sign out everywhere".
+  - *Extra security (Keamanan Ekstra)* — security checkup score with guided
+    fixes; 10 one-time recovery codes (SHA-256 hashed, shown once, copy/
+    download, regenerate invalidates old, usable at login without 2FA);
+    failed-login lockout (5 fails → 30s, doubling to 15 min) + demo human
+    check in the static portal; new-device login detection with in-portal
+    alerts (email alert simulated — no real mail from the static portal);
+    step-up confirmation (password or TOTP) for recovery codes, revoke-all,
+    data export, and account deletion; entropy-based password policy with
+    common-password blocklist and reuse history; session timeout choice
+    (15m/1h/7d) enforced by the shared client; connected-app consent
+    revocation; JSON account export; typed-confirmation account deletion.
+    The static portal at zmsg.my.id/chainlyid/ mirrors this suite in
+    localStorage (demo-grade, same-browser); the backend enforces it in
+    SQLite. Shared client `chainlysso.js` v1.1.0 enforces expiry, idle
+    timeout, revoked-session and logout-all epoch checks in every demo.
   - *Login history* — time, app/client, event, success/failed (failed attempts
     recorded), IP, user agent; filter by app; CSV export download.
 - Developers: client registry view (client_id, redirect URIs, scopes).
@@ -155,7 +171,14 @@ chainlyid/
 | GET | `/api/apps` · DELETE `/api/apps/:clientId` | Connected apps / revoke app |
 | GET | `/api/activity?app=` | Login history (filter by app) |
 | GET | `/api/activity/export.csv?app=` | Login history CSV download |
-| GET | `/api/sessions` · DELETE `/api/sessions/:id` | Active sessions / revoke |
+| GET | `/api/sessions` · DELETE `/api/sessions/:id` | Active sessions (device labels) / revoke |
+| GET | `/api/me/security` | Security checkup score, settings, alerts, devices |
+| POST | `/api/me/recovery-codes` | Generate 10 recovery codes (step-up password/TOTP) |
+| PUT | `/api/me/security/settings` | Session timeout (15/60/10080) + login alerts |
+| POST | `/api/me/security/alerts/read` | Mark security alerts read |
+| POST | `/api/sessions/revoke-all` | Sign out everywhere (step-up) |
+| POST | `/api/me/export` | Export account data JSON (step-up, no hashes/secrets) |
+| DELETE | `/api/me` | Delete account (`confirm: "DELETE"` + step-up) |
 | GET | `/api/clients` | Developer client registry |
 | GET | `/api/passkeys` | List passkeys |
 | POST | `/api/passkeys/register/options` · `/verify` | WebAuthn registration |
@@ -167,7 +190,7 @@ chainlyid/
 ```bash
 npm install
 npm start          # http://localhost:3000  (demo: chainly@chainly.id / chainly-demo)
-npm test           # 18 node:test tests, in-memory DB
+npm test           # 28 node:test tests, in-memory DB
 npm run dev        # watch mode
 ```
 

@@ -116,6 +116,40 @@ function openDb(dbPath) {
       user_id TEXT, purpose TEXT NOT NULL, challenge TEXT NOT NULL,
       expires_at TEXT NOT NULL, created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS recovery_codes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      code_hash TEXT NOT NULL, created_at TEXT NOT NULL, used_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS password_history (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      password_hash TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS security_settings (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      session_timeout_min INTEGER NOT NULL DEFAULT 10080,
+      login_alerts INTEGER NOT NULL DEFAULT 1,
+      password_changed_at TEXT, pw_score INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS known_devices (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      fingerprint TEXT NOT NULL, label TEXT NOT NULL,
+      first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL,
+      UNIQUE(user_id, fingerprint)
+    );
+    CREATE TABLE IF NOT EXISTS security_alerts (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type TEXT NOT NULL, detail TEXT NOT NULL,
+      read_at TEXT, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS login_lockouts (
+      email TEXT PRIMARY KEY,
+      fails INTEGER NOT NULL DEFAULT 0, level INTEGER NOT NULL DEFAULT 0,
+      locked_until INTEGER NOT NULL DEFAULT 0
+    );
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS idx_activity_user ON login_activity(user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_refresh_user_client ON refresh_tokens(user_id, client_id);
