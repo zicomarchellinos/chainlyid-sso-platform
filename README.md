@@ -26,15 +26,12 @@ apps and login activity, so the dashboard is alive on first run.
   (`openid profile email points`), `state`, mandatory PKCE S256; bilingual
   consent screen (approve / deny → `error=access_denied`).
 - **Verification gate before approval** — approving requires a fresh verification:
-  registered passkey (WebAuthn assertion), a 6-digit email code, or a 6-digit
-  **WhatsApp OTP via Fonnte** (`POST /api/authorize/verify/start` with
-  `{ method: "passkey" | "email" | "whatsapp", phone }` → `/confirm`;
-  10-minute expiry, 5 attempts, 60-second resend cooldown). Email delivery
-  uses Firebase Auth when `FIREBASE_API_KEY` is configured; WhatsApp delivery
-  uses Fonnte when `FONNTE_TOKEN` is configured. Without those, the code is
+  registered passkey (WebAuthn assertion) or a 6-digit email code
+  (`POST /api/authorize/verify/start` → `/confirm`; 10-minute expiry,
+  5 attempts, 60-second resend cooldown). Email delivery uses Firebase Auth
+  when `FIREBASE_API_KEY` is configured; without it, the code is
   logged/returned as a clearly-labeled demo code (no delivery is claimed).
-  A failed Fonnte send returns `502 fonnte_failed` with the provider reason
-  and discards the code. Optional "trust this device" cookie skips
+  Optional "trust this device" cookie skips
   verification for 30 days.
 - Authorization codes: single-use, 5-minute expiry, stored hashed.
 - `POST /oauth/token` — `authorization_code` + `code_verifier` exchange and
@@ -176,22 +173,7 @@ Environment (see `.env.example`): `PORT`, `DB_PATH`, `JWT_SECRET` (**required in
 production**), `ISSUER`, `COOKIE_SECURE`, `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN`,
 `FIREBASE_API_KEY` (email codes), `FONNTE_TOKEN` (WhatsApp OTP).
 
-### WhatsApp OTP via Fonnte (free tier)
-
-1. Register at [fonnte.com](https://fonnte.com) (free **Text Only** package:
-   1,000 messages/month, text only, messages carry a small watermark).
-2. Add a device with a **spare** WhatsApp number (not your main number) and
-   scan the QR code, like WhatsApp Web. Fonnte is an **unofficial** gateway —
-   it is not Meta's WhatsApp Business API, and the sender number can be
-   restricted/banned by WhatsApp, especially when messaging many unknown
-   numbers. The official Meta authentication template costs ~Rp357 per OTP
-   in Indonesia; Fonnte free is for demo/portfolio scale.
-3. Copy the device token from the Fonnte dashboard.
-4. Full-stack: set `FONNTE_TOKEN=<token>` in the server environment.
-   Static portal demo (zmsg.my.id/chainlyid): paste it under
-   **Keamanan → Token Fonnte (WhatsApp OTP)** — it is stored only in that
-   browser's `localStorage` (`chainlyid_fonnte_token`). Never hardcode the
-   token in source or commit it; in production it belongs in backend env.
+> Note: a dormant WhatsApp OTP endpoint remains in the backend code but is **not used in the portal** (verification is passkey + email only). No Fonnte setup is needed.
 
 On localhost, the registered redirect paths (e.g. `http://localhost:3000/lacakaduan/`)
 land on a built-in demo callback page that shows the returned `code`/`state`;
@@ -318,3 +300,28 @@ Inggris di atas (nama endpoint sama).
 ## Lisensi
 
 MIT — lihat [LICENSE](LICENSE).
+
+## Sinkronisasi ChainlySSO antar-project (demo zmsg.my.id)
+
+Semua demo Chainly di zmsg.my.id memakai client bersama
+[`public/chainlysso.js`](public/chainlysso.js) (juga live di
+`https://zmsg.my.id/chainlyid/chainlysso.js`): login sekali di portal
+ChainlyID dikenali di semua project, perubahan nama/foto profil menyebar
+live antar-tab, dan keluar dari satu aplikasi mengeluarkan dari semuanya.
+
+Project baru cukup memasang satu baris:
+
+```html
+<script src="/chainlyid/chainlysso.js" data-app="slug-app" data-app-name="Nama App" defer></script>
+```
+
+API: `ChainlySSO.user()`, `ChainlySSO.login()` (redirect ke portal +
+consent), `ChainlySSO.logout()` / `logoutAll()`,
+`ChainlySSO.updateProfile({name, photo})`, `ChainlySSO.onChange(fn)`,
+event DOM `chainlysso:change`, dan elemen `[data-sso-name]`,
+`[data-sso-email]`, `[data-sso-photo]` terisi otomatis. Sesi bersama
+`chainlysso.session.v1` (kedaluwarsa 7 hari) dicerminkan ke kunci lama
+`chainlyid_session`; akses terakhir tiap app tercatat di
+`chainlysso.access.v1` dan tampil di portal. Batasan: hosting statis satu
+origin, jadi sinkron hanya di browser yang sama; akun demo lokal, verifikasi
+email memakai Firebase Auth (passkey + email).
