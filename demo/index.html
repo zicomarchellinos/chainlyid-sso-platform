@@ -719,8 +719,73 @@ html.egov-contrast a{color:#0033CC;text-decoration:underline}
 html.egov-contrast :focus-visible{outline:4px solid #FFD94D}
 
 </style>
+
+<style id="chainly-loading-anim">
+/* ===== Loading animation (splash, skeleton, spinner, transisi) ===== */
+#splash{position:fixed;inset:0;z-index:9999;background:linear-gradient(160deg,#071E33 0%,#0B2C4A 55%,#0e3a5f 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff;transition:opacity .45s ease,visibility .45s}
+#splash.done{opacity:0;visibility:hidden;pointer-events:none}
+#splash .sp-logo{animation:spPop .7s cubic-bezier(.2,1.4,.4,1) both}
+#splash .sp-ring{stroke-dasharray:70;stroke-dashoffset:70;animation:spDraw .8s .15s ease forwards}
+#splash .sp-key{stroke-dasharray:40;stroke-dashoffset:40;animation:spDraw .6s .55s ease forwards}
+#splash .sp-name{font:700 30px/1.1 Georgia,'Times New Roman',serif;letter-spacing:.5px;animation:spUp .6s .25s ease both}
+#splash .sp-name b{color:#E3C766;font-weight:700}
+#splash .sp-tag{font-size:13px;color:#dbe9f7;letter-spacing:.14em;text-transform:uppercase;animation:spUp .6s .4s ease both;text-align:center;padding:0 20px}
+#splash .sp-bar{width:min(260px,70vw);height:5px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+#splash .sp-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#C9A227,#E3C766);animation:spBar .85s .1s ease forwards}
+#splash .sp-txt{font-size:13px;color:#9fb8d4;animation:spPulse 1.2s ease-in-out infinite}
+@keyframes spPop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes spDraw{to{stroke-dashoffset:0}}
+@keyframes spUp{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes spBar{to{width:100%}}
+@keyframes spPulse{0%,100%{opacity:.55}50%{opacity:1}}
+#topProgress{position:fixed;top:0;left:0;height:3px;width:0;z-index:9998;background:linear-gradient(90deg,#C9A227,#E3C766);transition:width .35s ease,opacity .3s;opacity:0}
+#topProgress.on{opacity:1}
+/* Skeleton shimmer katalog & dashboard */
+.skel-wrap{position:relative}
+.skel-wrap .skel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin:14px 0}
+.skel-card{height:132px;border-radius:12px;border:1px solid #dbe5f0;background:linear-gradient(100deg,#e8eef6 40%,#f7fafd 50%,#e8eef6 60%);background-size:200% 100%;animation:skelShine 1.1s linear infinite;padding:16px}
+.skel-card i{display:block;height:14px;border-radius:6px;background:#d3dfec;margin-bottom:12px}
+.skel-card i:first-child{width:44px;height:44px;border-radius:10px}
+.skel-card i:nth-child(2){width:70%}
+.skel-card i:nth-child(3){width:45%}
+@keyframes skelShine{to{background-position:-200% 0}}
+.skel-hide{animation:skelOut .35s ease forwards}
+@keyframes skelOut{to{opacity:0;transform:translateY(6px)}}
+/* Spinner tombol */
+.btn-loading{position:relative;pointer-events:none;opacity:.85}
+.btn-loading::after{content:"";display:inline-block;width:15px;height:15px;margin-left:9px;vertical-align:-3px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:btnSpin .7s linear infinite}
+@keyframes btnSpin{to{transform:rotate(360deg)}}
+/* Transisi antar tampilan + reveal */
+main.view-enter{animation:viewIn .45s ease both}
+@keyframes viewIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .55s ease,transform .55s ease}
+.reveal.in{opacity:1;transform:none}
+/* Grafik draw-in */
+canvas.chart-in{animation:chartIn .8s ease both;transform-origin:bottom}
+@keyframes chartIn{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+@media (prefers-reduced-motion:reduce){
+ #splash .sp-logo,#splash .sp-name,#splash .sp-tag,#splash .sp-txt{animation:none}
+ #splash .sp-ring,#splash .sp-key{stroke-dashoffset:0;animation:none}
+ #splash .sp-bar i{width:100%;animation:none}
+ .skel-card{animation:none}
+ .btn-loading::after{animation-duration:1.6s}
+ main.view-enter,canvas.chart-in{animation:none}
+ .reveal{opacity:1;transform:none;transition:none}
+}
+html.a11y-contrast #splash{background:#000}
+</style>
 </head>
 <body>
+<div id="splash" role="status" aria-label="Memuat Portal Layanan ChainlySSO">
+  <svg class="sp-logo" width="84" height="84" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#071E33" stroke="#C9A227" stroke-width="2.5"/><circle class="sp-ring" cx="32" cy="26" r="11" fill="none" stroke="#E3C766" stroke-width="5"/><path class="sp-key" d="M32 37v14M32 44h9" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+  <div class="sp-name">Chainly<b>SSO</b></div>
+  <div class="sp-tag">Satu Akun untuk Semua Layanan Chainly</div>
+  <div class="sp-bar"><i></i></div>
+  <div class="sp-txt">Memuat Portal Layanan…</div>
+</div>
+<div id="topProgress" aria-hidden="true"></div>
+<noscript><style>#splash{display:none}</style></noscript>
+
 <div class="gov-utility">
   <div class="wrap">
     <span class="u-note">Portal Layanan Digital <b>ChainlySSO</b> — satu akun, semua layanan</span>
@@ -3837,6 +3902,48 @@ window.ChainlySSOReset={open:openReset};
       }
     });
   });
+})();
+</script>
+
+<script id="chainly-loading-js">
+(function(){
+ var reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ var splash=document.getElementById('splash'),bar=document.getElementById('topProgress');
+ var repeat=false;try{repeat=sessionStorage.getItem('chainlysso.splashSeen')==='1';sessionStorage.setItem('chainlysso.splashSeen','1');}catch(e){}
+ var t0=Date.now(),minShow=reduced?60:(repeat?280:820);
+ function hideSplash(){var wait=Math.max(0,minShow-(Date.now()-t0));setTimeout(function(){if(splash)splash.classList.add('done');setTimeout(function(){if(splash&&splash.parentNode)splash.parentNode.removeChild(splash);},520);},wait);}
+ if(document.readyState==='complete')hideSplash();else{window.addEventListener('load',hideSplash);setTimeout(hideSplash,2400);}
+ /* Skeleton katalog + dashboard selagi data dirender */
+ function skeleton(anchor,n){
+   if(!anchor||reduced)return null;
+   var wrap=document.createElement('div');wrap.className='skel-wrap';wrap.setAttribute('aria-hidden','true');
+   var g=document.createElement('div');g.className='skel-grid';
+   for(var k=0;k<n;k++){var c=document.createElement('div');c.className='skel-card';c.innerHTML='<i></i><i></i><i></i>';g.appendChild(c);}
+   wrap.appendChild(g);anchor.parentNode.insertBefore(wrap,anchor);
+   var prev=anchor.style.display;anchor.style.display='none';
+   setTimeout(function(){wrap.classList.add('skel-hide');setTimeout(function(){if(wrap.parentNode)wrap.parentNode.removeChild(wrap);anchor.style.display=prev;},360);},repeat?350:1150);
+   return wrap;
+ }
+ document.addEventListener('DOMContentLoaded',function(){
+   skeleton(document.getElementById('appsGrid'),6);
+   var dash=document.getElementById('dashboard');
+   if(dash){var kpis=dash.querySelector('[class*=kpi]')||dash.firstElementChild;if(kpis)skeleton(kpis,4);}
+   /* Reveal saat scroll */
+   if('IntersectionObserver' in window&&!reduced){
+     var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});},{threshold:.08});
+     document.querySelectorAll('main section, main .card, #dashboard').forEach(function(el){el.classList.add('reveal');io.observe(el);});
+     var cio=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add('chart-in');cio.unobserve(en.target);}});},{threshold:.2});
+     document.querySelectorAll('canvas').forEach(function(c){cio.observe(c);});
+   }
+ });
+ /* Progress bar + transisi saat pindah menu */
+ function progress(){if(!bar)return;bar.classList.add('on');bar.style.width='0';requestAnimationFrame(function(){bar.style.width='72%';setTimeout(function(){bar.style.width='100%';setTimeout(function(){bar.classList.remove('on');bar.style.width='0';},320);},260);});}
+ document.addEventListener('click',function(e){
+   var a=e.target.closest?e.target.closest('a[href^="#"]'):null;
+   if(a&&a.getAttribute('href').length>1){progress();var m=document.querySelector('main');if(m&&!reduced){m.classList.remove('view-enter');void m.offsetWidth;m.classList.add('view-enter');}}
+   var btn=e.target.closest?e.target.closest('#authSubmit,#passkeyLoginBtn,#recoveryLoginBtn,#loginTotpBtn,#resetNext,#resetRecBtn,#resetEmailBtn,#resetPwBtn,#resetTotpBtn,#cidApprove'):null;
+   if(btn&&!btn.classList.contains('btn-loading')){btn.classList.add('btn-loading');btn.setAttribute('aria-busy','true');setTimeout(function(){btn.classList.remove('btn-loading');btn.removeAttribute('aria-busy');},1300);}
+ },true);
 })();
 </script>
 </body>
