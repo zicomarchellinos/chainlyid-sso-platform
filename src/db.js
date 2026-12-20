@@ -164,6 +164,8 @@ function openDb(dbPath) {
     ['avatar_style', "ALTER TABLE users ADD COLUMN avatar_style TEXT NOT NULL DEFAULT 'navy'"],
     ['applied_apps', "ALTER TABLE users ADD COLUMN applied_apps TEXT NOT NULL DEFAULT '[]'"],
     ['phone', 'ALTER TABLE users ADD COLUMN phone TEXT'],
+    ['totp_last_step', 'ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0'],
+    ['totp_enrolled_at', 'ALTER TABLE users ADD COLUMN totp_enrolled_at TEXT'],
   ]) if (!cols.includes(col)) db.exec(ddl);
   seed(db);
   return db;

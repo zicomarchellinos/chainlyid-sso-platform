@@ -277,6 +277,7 @@ test('TOTP: setup secret/otpauth/QR, verify enables, backup codes, login gate, r
   const setup = await c.json('/api/me/totp/setup', { method: 'POST', body: {} });
   assert.equal(setup.res.status, 200);
   assert.match(setup.data.otpauthUri, /^otpauth:\/\/totp\/ChainlySSO:/);
+  assert.match(setup.data.otpauthUri, /[?&]secret=[A-Z2-7]{32}&issuer=ChainlySSO&algorithm=SHA1&digits=6&period=30$/);
   assert.ok(setup.data.secret.length >= 26);
   assert.match(setup.data.qrDataUrl, /^data:image\/png;base64,/);
   const wrong = await c.json('/api/me/totp/verify', { method: 'POST', body: { code: '000000' } });
@@ -293,8 +294,13 @@ test('TOTP: setup secret/otpauth/QR, verify enables, backup codes, login gate, r
   const gated = await client().json('/api/auth/login', { method: 'POST', body: { email, password } });
   assert.equal(gated.res.status, 401);
   assert.equal(gated.data.error, 'totp_required');
+  // anti-replay: the enrollment code cannot be reused for login
+  const replay = await client().json('/api/auth/login',
+    { method: 'POST', body: { email, password, totp: code } });
+  assert.equal(replay.res.status, 401, 'replayed TOTP code rejected');
+  const nextCode = totpCode(setup.data.secret, Date.now() + 30000);
   const withTotp = await client().json('/api/auth/login',
-    { method: 'POST', body: { email, password, totp: totpCode(setup.data.secret) } });
+    { method: 'POST', body: { email, password, totp: nextCode } });
   assert.equal(withTotp.res.status, 200);
   // recovery code login, single use
   const recovery = enabled.data.backupCodes[0];
@@ -309,7 +315,7 @@ test('TOTP: setup secret/otpauth/QR, verify enables, backup codes, login gate, r
     { method: 'POST', body: { password, code: '000000' } });
   assert.equal(badDisable.res.status, 401);
   const disabled = await c.json('/api/me/totp/disable',
-    { method: 'POST', body: { password, code: totpCode(setup.data.secret) } });
+    { method: 'POST', body: { password, recoveryCode: enabled.data.backupCodes[1] } });
   assert.equal(disabled.res.status, 200);
   const plainLogin = await client().json('/api/auth/login', { method: 'POST', body: { email, password } });
   assert.equal(plainLogin.res.status, 200);

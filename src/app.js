@@ -11,7 +11,7 @@ const { openDb, ALL_SCOPES } = require('./db');
 const {
   sha256hex, randomToken, newId, hashSecret, verifySecret,
   signJwt, verifyJwt, decodeJwt, verifyPkce,
-  newTotpSecret, verifyTotp,
+  newTotpSecret, verifyTotp, verifyTotpStep,
 } = require('./crypto');
 const { passwordPolicy, nextLockout, deviceLabel } = require('./security');
 
@@ -228,10 +228,20 @@ function createApp(options = {}) {
     }
     return isNew;
   }
+  /* TOTP anti-replay: a code is single-use; steps <= last consumed are
+     rejected even inside the ±1 drift window. */
+  const consumeTotp = (user, code) => {
+    if (!user.totp_enabled || !user.totp_secret) return false;
+    const step = verifyTotpStep(user.totp_secret, String(code || ''));
+    if (step < 0 || step <= (user.totp_last_step || 0)) return false;
+    db.prepare('UPDATE users SET totp_last_step = ? WHERE id = ?').run(step, user.id);
+    user.totp_last_step = step;
+    return true;
+  };
   const stepUpOk = (req) => {
     const u = req.auth.user;
     if (verifySecret(String(req.body?.password || ''), u.password_hash)) return true;
-    if (u.totp_enabled && verifyTotp(u.totp_secret, String(req.body?.totp || req.body?.code || ''))) return true;
+    if (consumeTotp(u, req.body?.totp || req.body?.code || '')) return true;
     return false;
   };
 
@@ -321,7 +331,7 @@ function createApp(options = {}) {
     if (user.totp_enabled) {
       const code = String(req.body?.totp || req.body?.code || '').trim();
       const recovery = String(req.body?.recoveryCode || '').trim();
-      const okTotp = code && verifyTotp(user.totp_secret, code);
+      const okTotp = code && consumeTotp(user, code);
       const okRecovery = !okTotp && recovery && (consumeRecoveryCode(user.id, recovery) || consumeBackupCode(user.id, recovery));
       if (!okTotp && !okRecovery) {
         if (code || recovery) logActivity(user.id, 'portal', 'login_failed_2fa', 'failed', req);
@@ -548,10 +558,12 @@ function createApp(options = {}) {
   app.post('/api/me/totp/verify', requireAuth, authLimit, (req, res) => {
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.auth.user.id);
     if (!u.totp_secret) return fail(res, 400, 'totp_not_started', 'Start 2FA setup first.');
-    if (!verifyTotp(u.totp_secret, String(req.body?.code || ''))) {
-      return fail(res, 401, 'invalid_totp', 'That code is not valid. Check your authenticator clock and try again.');
+    const enrollStep = verifyTotpStep(u.totp_secret, String(req.body?.code || ''));
+    if (enrollStep < 0) {
+      return fail(res, 401, 'invalid_totp', 'That code is not valid. Check your authenticator clock (Google Authenticator: Settings, Time correction for codes) and try again.');
     }
-    db.prepare('UPDATE users SET totp_enabled = 1 WHERE id = ?').run(u.id);
+    db.prepare('UPDATE users SET totp_enabled = 1, totp_last_step = ?, totp_enrolled_at = ? WHERE id = ?')
+      .run(enrollStep, nowIso(), u.id);
     const backupCodes = generateBackupCodes(u.id);
     logActivity(u.id, 'portal', 'totp_enabled', 'success', req);
     res.json({ ok: true, totpEnabled: true, backupCodes });
@@ -560,7 +572,7 @@ function createApp(options = {}) {
     const u = req.auth.user;
     if (!u.totp_enabled) return fail(res, 400, 'totp_not_enabled', '2FA is not enabled.');
     if (!verifySecret(String(req.body?.password || ''), u.password_hash) ||
-        !verifyTotp(u.totp_secret, String(req.body?.code || ''))) {
+        !consumeTotp(u, req.body?.code || '')) {
       return fail(res, 401, 'invalid_credentials', 'Password and a valid TOTP code are required.');
     }
     const backupCodes = generateBackupCodes(u.id);
@@ -573,8 +585,10 @@ function createApp(options = {}) {
     if (!verifySecret(String(req.body?.password || ''), u.password_hash)) {
       return fail(res, 401, 'invalid_password', 'Password is incorrect.');
     }
-    if (!verifyTotp(u.totp_secret, String(req.body?.code || ''))) {
-      return fail(res, 401, 'invalid_totp', 'A valid TOTP code is required to disable 2FA.');
+    const recovery = String(req.body?.recoveryCode || '').trim();
+    if (!consumeTotp(u, req.body?.code || '') &&
+        !(recovery && (consumeRecoveryCode(u.id, recovery) || consumeBackupCode(u.id, recovery)))) {
+      return fail(res, 401, 'invalid_totp', 'A valid TOTP code (or recovery code) is required to disable 2FA.');
     }
     db.prepare('UPDATE users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?').run(u.id);
     db.prepare('DELETE FROM backup_codes WHERE user_id = ?').run(u.id);

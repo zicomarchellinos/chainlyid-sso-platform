@@ -94,14 +94,20 @@ function totpCode(secret, atMs = Date.now(), step = 30, digits = 6) {
     ((hmac[offset + 2] & 0xff) << 8) | (hmac[offset + 3] & 0xff);
   return String(binary % (10 ** digits)).padStart(digits, '0');
 }
-function verifyTotp(secret, code, window = 1) {
-  if (!secret || !/^\d{6}$/.test(String(code || ''))) return false;
-  const now = Date.now();
+function verifyTotpStep(secret, code, window = 1, atMs = Date.now()) {
+  /* Returns the matching RFC 6238 time-step, or -1. Window ±1 step for
+     authenticator clock drift; callers enforce replay protection by
+     rejecting steps <= the last consumed step. */
+  if (!secret || !/^\d{6}$/.test(String(code || ''))) return -1;
+  const step = Math.floor(atMs / 30000);
   for (let i = -window; i <= window; i++) {
-    const expected = totpCode(secret, now + i * 30000);
-    if (crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(String(code)))) return true;
+    const expected = totpCode(secret, atMs + i * 30000);
+    if (crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(String(code)))) return step + i;
   }
-  return false;
+  return -1;
+}
+function verifyTotp(secret, code, window = 1) {
+  return verifyTotpStep(secret, code, window) >= 0;
 }
 
 module.exports = {
@@ -109,5 +115,5 @@ module.exports = {
   hashSecret, verifySecret,
   signJwt, verifyJwt, decodeJwt,
   pkceChallenge, verifyPkce,
-  base32Encode, base32Decode, newTotpSecret, totpCode, verifyTotp,
+  base32Encode, base32Decode, newTotpSecret, totpCode, verifyTotp, verifyTotpStep,
 };

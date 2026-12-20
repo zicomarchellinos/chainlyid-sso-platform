@@ -59,7 +59,15 @@ apps and login activity, so the dashboard is alive on first run.
   - *Email* — change email with current-password confirmation + uniqueness check.
   - *Password* — strength meter, confirm match, other sessions revoked on change.
   - *PIN* — 6-digit PIN, scrypt-hashed.
-  - *2FA TOTP* — QR code + manual key + `otpauth://` URI, verify-to-enable,
+  - *2FA TOTP asli (RFC 4226/6238)* — QR `otpauth://` sungguhan yang bisa
+    dipindai Google Authenticator, Microsoft Authenticator, Authy, dan
+    1Password (HMAC-SHA1, 6 digit, periode 30 detik, secret Base32 160-bit),
+    kunci manual tergrup + tombol salin, verify-to-enable, anti-replay
+    (satu kode hanya sekali pakai, jendela ±1 step untuk selisih jam),
+    enroll ulang mengganti secret, nonaktif perlu kata sandi + kode TOTP
+    atau kode pemulihan. Cara pakai: portal → Keamanan Akun → Siapkan 2FA →
+    di Google Authenticator ketuk **+** → **Pindai kode QR** → arahkan ke QR
+    → masukkan kode 6 digit dari aplikasi → simpan kode pemulihan.
     8 backup/recovery codes shown once and hashed at rest, regenerate, disable
     requires password + TOTP; login is gated by TOTP or a recovery code.
   - *Passkeys (WebAuthn)* — register/list/rename/delete, "Sign in with Passkey"
