@@ -1,5 +1,5 @@
 'use strict';
-/* ChainlyID portal frontend — vanilla JS, ID|EN toggle. */
+/* ChainlySSO portal frontend — vanilla JS, ID|EN toggle. */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +16,7 @@ const I18N = {
     login: 'Masuk', register: 'Daftar', email: 'Email', password: 'Kata sandi',
     totpCode: 'Kode 2FA (authenticator)', recoveryCode: 'atau kode pemulihan',
     passkeyLogin: 'Masuk dengan Passkey', fullName: 'Nama lengkap',
-    createAccount: 'Buat akun ChainlyID',
+    createAccount: 'Buat akun ChainlySSO',
     tabOverview: 'Ringkasan', tabApps: 'Aplikasi', tabSecurity: 'Keamanan', tabDev: 'Developer',
     editProfile: 'Edit profil', save: 'Simpan', points: 'poin',
     photoTitle: 'Foto profil',
@@ -81,7 +81,7 @@ const I18N = {
     login: 'Sign in', register: 'Register', email: 'Email', password: 'Password',
     totpCode: '2FA code (authenticator)', recoveryCode: 'or a recovery code',
     passkeyLogin: 'Sign in with Passkey', fullName: 'Full name',
-    createAccount: 'Create ChainlyID account',
+    createAccount: 'Create ChainlySSO account',
     tabOverview: 'Overview', tabApps: 'Apps', tabSecurity: 'Security', tabDev: 'Developers',
     editProfile: 'Edit profile', save: 'Save', points: 'points',
     photoTitle: 'Profile photo',

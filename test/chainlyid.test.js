@@ -276,7 +276,7 @@ test('TOTP: setup secret/otpauth/QR, verify enables, backup codes, login gate, r
   const { c, email, password } = await registerUser();
   const setup = await c.json('/api/me/totp/setup', { method: 'POST', body: {} });
   assert.equal(setup.res.status, 200);
-  assert.match(setup.data.otpauthUri, /^otpauth:\/\/totp\/ChainlyID:/);
+  assert.match(setup.data.otpauthUri, /^otpauth:\/\/totp\/ChainlySSO:/);
   assert.ok(setup.data.secret.length >= 26);
   assert.match(setup.data.qrDataUrl, /^data:image\/png;base64,/);
   const wrong = await c.json('/api/me/totp/verify', { method: 'POST', body: { code: '000000' } });
@@ -335,7 +335,7 @@ test('passkeys: options + single-use challenge + credential CRUD (no real authen
   assert.equal(reg.res.status, 200, JSON.stringify(reg.data));
   assert.ok(reg.data.options.challenge);
   assert.ok(reg.data.challengeId);
-  assert.equal(reg.data.options.rp.name, 'ChainlyID');
+  assert.equal(reg.data.options.rp.name, 'ChainlySSO');
   // bogus attestation fails AND consumes the challenge (single-use)
   const bogus = { id: 'bogus', rawId: 'bogus', type: 'public-key', clientExtensionResults: {},
     response: { clientDataJSON: Buffer.from(JSON.stringify({ type: 'webauthn.create',
@@ -541,7 +541,7 @@ test('whatsapp OTP: Fonnte success sends target+message with token header, no de
     assert.equal(calls[0].opts.headers.Authorization, 'test-token');
     const sent = new URLSearchParams(calls[0].opts.body);
     assert.equal(sent.get('target'), '6281234567890');
-    const m = sent.get('message').match(/Kode verifikasi ChainlyID kamu: (\d{6})\. Berlaku 10 menit\./);
+    const m = sent.get('message').match(/Kode verifikasi ChainlySSO kamu: (\d{6})\. Berlaku 10 menit\./);
     assert.ok(m, 'message carries the 6-digit code');
     const ok = await req('/api/authorize/verify/confirm', { code: m[1] });
     assert.equal(ok.res.status, 200, JSON.stringify(ok.data));

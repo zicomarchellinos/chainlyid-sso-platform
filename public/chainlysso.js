@@ -149,7 +149,7 @@
       'border:1px solid #d8dee9;border-radius:14px;box-shadow:0 18px 44px rgba(11,31,74,.25);padding:14px;min-width:230px;z-index:10001;text-align:left">' +
       '<span style="display:block;font-weight:800" data-sso-name>' + esc(u.name) + "</span>" +
       '<span style="display:block;font-size:12px;color:#5b6b84;margin-bottom:10px" data-sso-email>' + esc(u.email) + "</span>" +
-      '<a href="/chainlyid/" style="display:block;padding:8px 0;color:#0B1F4A;font-weight:700;text-decoration:none">Portal ChainlyID</a>' +
+      '<a href="/chainlyid/" style="display:block;padding:8px 0;color:#0B1F4A;font-weight:700;text-decoration:none">Portal ChainlySSO</a>' +
       '<a href="/ecosystem/" style="display:block;padding:8px 0;color:#0B1F4A;font-weight:700;text-decoration:none">Ekosistem Chainly</a>' +
       '<button type="button" id="csso-out" style="margin-top:8px;width:100%;background:#7a1f1a;color:#fff;border:0;' +
       'border-radius:10px;padding:10px;font:700 13px system-ui;cursor:pointer;min-height:40px">Keluar dari semua aplikasi</button>' +

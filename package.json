@@ -1,7 +1,7 @@
 {
   "name": "chainlyid-sso-portal",
   "version": "1.0.0",
-  "description": "ChainlyID \u2014 OAuth2/OIDC-style SSO identity provider and account portal for the Chainly ecosystem.",
+  "description": "ChainlySSO \u2014 OAuth2/OIDC-style SSO identity provider and account portal for the Chainly ecosystem.",
   "main": "server.js",
   "type": "commonjs",
   "engines": {

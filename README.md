@@ -1,7 +1,9 @@
-# ChainlyID — SSO Portal
+# ChainlySSO — SSO Portal
+
+> Branding disamakan menjadi **ChainlySSO** (2026-12-20). Nama repo (`chainlyid-sso-platform`) dan path portal (`zmsg.my.id/chainlyid/`) sengaja tidak diubah agar link lama tetap jalan; alias `zmsg.my.id/chainlysso/` mengalihkan ke portal yang sama.
 
 OAuth2 / OpenID Connect–style identity provider and account portal for the Chainly
-ecosystem. One ChainlyID account signs in to 9 registered apps — LacakAduan,
+ecosystem. One ChainlySSO account signs in to 9 registered apps — LacakAduan,
 Chainly SuperApp, ChainlyVerify, KampusKu, LayananPublik, Tokoku, Social Feed,
 SolPump and BelajarKu — with authorization-code + PKCE, scope consent, TOTP 2FA,
 recovery codes, passkeys (WebAuthn), and a per-app profile-photo choice.
@@ -96,7 +98,7 @@ chainlyid/
 ## OAuth flow
 
 ```
- App (browser)              ChainlyID                          App (server)
+ App (browser)              ChainlySSO                          App (server)
       │  1. GET /oauth/authorize?response_type=code&client_id=lacakaduan
       │     &redirect_uri=https://zmsg.my.id/lacakaduan/
       │     &scope=openid profile email points&state=xyz
@@ -209,8 +211,8 @@ MIT — see [LICENSE](LICENSE).
 <a id="bahasa-indonesia"></a>
 # Bahasa Indonesia
 
-**ChainlyID — SSO Portal**: penyedia identitas OAuth2/OpenID Connect dan portal
-akun untuk ekosistem Chainly. Satu akun ChainlyID untuk masuk ke 9 aplikasi
+**ChainlySSO — SSO Portal**: penyedia identitas OAuth2/OpenID Connect dan portal
+akun untuk ekosistem Chainly. Satu akun ChainlySSO untuk masuk ke 9 aplikasi
 terdaftar — LacakAduan, Chainly SuperApp, ChainlyVerify, KampusKu,
 LayananPublik, Tokoku, Social Feed, SolPump, dan BelajarKu — dengan
 authorization code + PKCE, persetujuan scope, 2FA TOTP, kode pemulihan,
@@ -306,7 +308,7 @@ MIT — lihat [LICENSE](LICENSE).
 Semua demo Chainly di zmsg.my.id memakai client bersama
 [`public/chainlysso.js`](public/chainlysso.js) (juga live di
 `https://zmsg.my.id/chainlyid/chainlysso.js`): login sekali di portal
-ChainlyID dikenali di semua project, perubahan nama/foto profil menyebar
+ChainlySSO dikenali di semua project, perubahan nama/foto profil menyebar
 live antar-tab, dan keluar dari satu aplikasi mengeluarkan dari semuanya.
 
 Project baru cukup memasang satu baris:

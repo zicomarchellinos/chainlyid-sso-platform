@@ -183,7 +183,7 @@ function createApp(options = {}) {
   });
   app.get('/oauth/jwks.json', (req, res) => res.json({
     keys: [],
-    note: 'ChainlyID signs JWTs with HS256 (symmetric secret from JWT_SECRET env). ' +
+    note: 'ChainlySSO signs JWTs with HS256 (symmetric secret from JWT_SECRET env). ' +
       'No public keys are published; resource servers validate via /oauth/userinfo or share the secret server-side. ' +
       'Key id: chainlyid-hs256-1.',
   }));
@@ -427,8 +427,8 @@ function createApp(options = {}) {
     if (req.auth.user.totp_enabled) return fail(res, 409, 'totp_already_enabled', '2FA is already enabled. Disable it first to re-enroll.');
     const secret = newTotpSecret();
     db.prepare('UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?').run(secret, req.auth.user.id);
-    const otpauthUri = `otpauth://totp/ChainlyID:${encodeURIComponent(req.auth.user.email)}` +
-      `?secret=${secret}&issuer=ChainlyID&algorithm=SHA1&digits=6&period=30`;
+    const otpauthUri = `otpauth://totp/ChainlySSO:${encodeURIComponent(req.auth.user.email)}` +
+      `?secret=${secret}&issuer=ChainlySSO&algorithm=SHA1&digits=6&period=30`;
     let qrDataUrl = null;
     try { qrDataUrl = await QRCode.toDataURL(otpauthUri, { width: 240, margin: 1 }); } catch { /* manual key still works */ }
     res.json({ secret, otpauthUri, qrDataUrl });
@@ -598,7 +598,7 @@ function createApp(options = {}) {
     const existing = db.prepare('SELECT id,transports FROM passkey_credentials WHERE user_id = ?')
       .all(req.auth.user.id);
     const options = await generateRegistrationOptions({
-      rpName: 'ChainlyID',
+      rpName: 'ChainlySSO',
       rpID,
       userName: req.auth.user.email,
       userID: Buffer.from(req.auth.user.id),
@@ -684,7 +684,7 @@ function createApp(options = {}) {
     if (!challenge) return fail(res, 400, 'invalid_challenge', 'Challenge is missing, expired, or already used.');
     const credentialId = String(req.body?.response?.id || '');
     const stored = db.prepare('SELECT * FROM passkey_credentials WHERE id = ?').get(credentialId);
-    if (!stored) return fail(res, 401, 'passkey_not_found', 'This passkey is not registered with ChainlyID.');
+    if (!stored) return fail(res, 401, 'passkey_not_found', 'This passkey is not registered with ChainlySSO.');
     const { origin, rpID } = rpOf(req);
     let verification;
     try {
@@ -792,7 +792,7 @@ function createApp(options = {}) {
           headers: { Authorization: fonnteToken,
             'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({ target: phone,
-            message: `Kode verifikasi ChainlyID kamu: ${code}. Berlaku 10 menit. Jangan berikan kode ini ke siapa pun.` }).toString(),
+            message: `Kode verifikasi ChainlySSO kamu: ${code}. Berlaku 10 menit. Jangan berikan kode ini ke siapa pun.` }).toString(),
         });
         const data = await r.json().catch(() => null);
         if (r.ok && data && (data.status === true || data.status === 'true')) {
@@ -901,10 +901,10 @@ function createApp(options = {}) {
       `<li><strong>${esc(s)}</strong> — <span data-en="${esc(SCOPE_LABELS[s][0])}" data-id="${esc(SCOPE_LABELS[s][1])}">${esc(SCOPE_LABELS[s][1])}</span></li>`).join('');
     res.type('html').send(`<!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ChainlyID — ${esc(client.name)}</title><link rel="stylesheet" href="/styles.css"></head>
+<title>ChainlySSO — ${esc(client.name)}</title><link rel="stylesheet" href="/styles.css"></head>
 <body class="consent-body"><main class="consent-card">
   <div class="brand-row"><span class="brand-mark">ID</span><div>
-    <h1>ChainlyID</h1><p data-en="Single sign-on for the Chainly ecosystem" data-id="Single sign-on untuk ekosistem Chainly">Single sign-on untuk ekosistem Chainly</p></div>
+    <h1>ChainlySSO</h1><p data-en="Single sign-on for the Chainly ecosystem" data-id="Single sign-on untuk ekosistem Chainly">Single sign-on untuk ekosistem Chainly</p></div>
     <button type="button" class="lang-toggle" id="langToggle">ID | EN</button></div>
   <div class="consent-app"><span class="app-avatar">${esc(client.initials)}</span>
     <div><h2>${esc(client.name)}</h2><p>${esc(client.description)}</p></div></div>
@@ -1063,10 +1063,10 @@ function createApp(options = {}) {
 
   function errorPage(error, message) {
     return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>ChainlyID — Error</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ChainlySSO — Error</title>
 <link rel="stylesheet" href="/styles.css"></head><body class="consent-body"><main class="consent-card">
-<div class="brand-row"><span class="brand-mark">ID</span><h1>ChainlyID</h1></div>
-<h2>${esc(error)}</h2><p>${esc(message)}</p><p><a href="/">← ChainlyID Portal</a></p>
+<div class="brand-row"><span class="brand-mark">ID</span><h1>ChainlySSO</h1></div>
+<h2>${esc(error)}</h2><p>${esc(message)}</p><p><a href="/">← ChainlySSO Portal</a></p>
 </main></body></html>`;
   }
 
