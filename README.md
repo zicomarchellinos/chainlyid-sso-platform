@@ -47,7 +47,7 @@ apps and login activity, so the dashboard is alive on first run.
   `id_token`/`userinfo` only when the requesting client is in the user's
   applied-apps selection (and `profile` scope is granted).
 
-**Portal dashboard** (navy `#0B1F4A` + gold, responsive, ID|EN toggle)
+**Portal dashboard** (Grab-style super app UI: Grab green `#00B14F` on white, greeting + security-score wallet card, rounded search, colorful service tiles for the 11 ecosystem apps, promo carousel, bottom nav on mobile / rail on desktop, animations with reduced-motion support, responsive 320px+, ID|EN toggle; original ChainlySSO branding and assets, no Grab assets)
 - Overview: profile, points, security status, edit name.
 - **Profile photo:** upload PNG/JPEG/WebP/GIF (max 2 MB, magic-byte validated,
   stored as a SQLite blob), client-side square-crop/resize to 512×512 before
