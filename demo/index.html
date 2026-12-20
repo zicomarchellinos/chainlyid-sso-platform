@@ -750,7 +750,7 @@ id:{
   footNote:"Demo SSO localStorage — bukan layanan produksi.",footRepo:"Repo GitHub (full-stack)",
   memberSince:"Anggota sejak",signedIn:"Masuk sebagai",logout:"Keluar dari ChainlySSO",
   loginTab:"Masuk",registerTab:"Daftar",name:"Nama",email:"Email ChainlySSO",password:"Kata sandi",
-  loginBtn:"Masuk dengan ChainlySSO",registerBtn:"Buat akun ChainlySSO",passkeyLogin:"Masuk dengan Passkey",
+  loginBtn:"Masuk dengan ChainlySSO",registerBtn:"Buat akun ChainlySSO",passkeyLogin:"Masuk dengan Face ID / Passkey",
   demoCred:"Akun demo: <b>chainly@chainly.id</b> / <b>chainly-demo</b>",
   authIntro:"Masuk untuk melihat aplikasi terhubung, aktivitas, dan pengaturan keamanan akunmu.",
   errEmail:"Format email tidak valid.",errPwShort:"Kata sandi minimal 6 karakter.",
@@ -836,7 +836,7 @@ en:{
   footNote:"localStorage SSO demo — not a production service.",footRepo:"GitHub repo (full-stack)",
   memberSince:"Member since",signedIn:"Signed in as",logout:"Sign out of ChainlySSO",
   loginTab:"Log in",registerTab:"Register",name:"Name",email:"ChainlySSO email",password:"Password",
-  loginBtn:"Log in with ChainlySSO",registerBtn:"Create ChainlySSO account",passkeyLogin:"Log in with Passkey",
+  loginBtn:"Log in with ChainlySSO",registerBtn:"Create ChainlySSO account",passkeyLogin:"Log in with Face ID / Passkey",
   demoCred:"Demo account: <b>chainly@chainly.id</b> / <b>chainly-demo</b>",
   authIntro:"Log in to see your connected apps, activity, and account security settings.",
   errEmail:"Invalid email format.",errPwShort:"Password must be at least 6 characters.",
@@ -1285,7 +1285,7 @@ function createPasskey(acc){
     user:{id:new TextEncoder().encode(acc.email),name:acc.email,displayName:acc.name||acc.email},
     pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
     authenticatorSelection:{authenticatorAttachment:"platform",residentKey:"preferred",
-      requireResidentKey:false,userVerification:"preferred"},
+      requireResidentKey:false,userVerification:"required"},
     timeout:60000,attestation:"none"
   }}).then(function(cred){
     if(!cred)throw new Error("no credential");
@@ -1300,7 +1300,7 @@ function loginWithPasskey(){
   if(!list.length)return Promise.reject(new Error(t("pkNoCred")));
   var challenge=new Uint8Array(32);crypto.getRandomValues(challenge);
   return navigator.credentials.get({publicKey:{
-    challenge:challenge,rpId:location.hostname,timeout:60000,userVerification:"preferred",
+    challenge:challenge,rpId:location.hostname,timeout:60000,userVerification:"required",
     allowCredentials:list.map(function(p){return{type:"public-key",id:b64urlDecode(p.id),transports:["internal"]}})
   }}).then(function(cred){
     if(!cred)throw new Error("no credential");
@@ -2496,6 +2496,7 @@ function showLogin(){
     +'<label for="cidAPw">Kata sandi</label><input id="cidAPw" type="password" autocomplete="current-password" placeholder="••••••••" required>'
     +'<div id="cidAuthErr" role="alert"></div>'
     +'<button id="cidAuthSubmit" type="submit"></button></form>'
+    +'<p class="note"><a href="/chainlyid/#reset-password">Lupa kata sandi?</a> · <a href="/chainlyid/#reset-2fa">Reset 2FA</a></p>'
     +'<div class="demo">Akun demo: <b>chainly@chainly.id</b> / <b>chainly-demo</b></div>'
     +'<p class="note">Setelah masuk, kamu akan diminta menyetujui atau menolak akses '+esc(app.name)+' ke akun ChainlySSO kamu.</p>';
   function setMode(m){mode=m;
@@ -2642,7 +2643,7 @@ function showPasskeyVerify(s,passkeys){
     }
     var challenge=new Uint8Array(32);crypto.getRandomValues(challenge);
     navigator.credentials.get({publicKey:{
-      challenge:challenge,rpId:location.hostname,timeout:60000,userVerification:"preferred",
+      challenge:challenge,rpId:location.hostname,timeout:60000,userVerification:"required",
       allowCredentials:passkeys.map(function(pk){return{type:"public-key",id:b64urlDecodeV(pk.id),transports:["internal"]}})
     }}).then(function(cred){
       if(!cred)throw new Error("no credential");
@@ -3189,5 +3190,354 @@ setInterval(function(){
 renderDashboard();
 })();
 </script>
+<script>document.documentElement.setAttribute("data-fb",JSON.stringify({"apiKey": "AIzaSyBSKhIU_FVrtNdJDKW8EoMSiaAtZE7p0tc", "authDomain": "match-friends-516902.firebaseapp.com", "projectId": "match-friends-516902"}));</script>
+<!-- ChainlySSO reset password / reset 2FA / Face ID passkey -->
+<style>
+#resetModal{position:fixed;inset:0;background:rgba(8,23,54,.62);z-index:21000;display:flex;align-items:flex-end;justify-content:center;padding:0}
+@media(min-width:640px){#resetModal{align-items:center;padding:18px}}
+#resetCard{background:#fff;color:#14213d;width:100%;max-width:460px;max-height:94vh;overflow:auto;border-radius:26px 26px 0 0;padding:24px 24px 28px;box-shadow:0 34px 90px rgba(0,0,0,.45)}
+@media(min-width:640px){#resetCard{border-radius:26px}}
+#resetCard h3{margin:0 0 6px;font-size:20px}
+#resetCard .rdesc{color:#5a6a8a;font-size:13.5px;line-height:1.6;margin:0 0 14px}
+#resetCard label{display:block;font-size:12.5px;font-weight:700;margin:13px 0 5px}
+#resetCard input[type=email],#resetCard input[type=password],#resetCard input[type=text]{width:100%;box-sizing:border-box;border:1.5px solid #d8e0ee;border-radius:12px;padding:12px 14px;font-size:15px}
+#resetCard input:focus{outline:2px solid #0B6BFF;border-color:#0A2A6B}
+.rsteps{display:flex;gap:6px;margin:0 0 16px}
+.rsteps i{flex:1;height:5px;border-radius:99px;background:#d8e0ee}
+.rsteps i.on{background:#0B6BFF}
+.rmethod{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:#fff;border:1.5px solid #d8e0ee;border-radius:16px;padding:14px;margin-top:10px;cursor:pointer;font:inherit}
+.rmethod:hover{border-color:#0B6BFF;background:#F2F7FF}
+.rmethod:disabled{opacity:.5;cursor:not-allowed}
+.rmethod .ric{font-size:22px;flex:none}
+.rmethod b{display:block;font-size:15px}
+.rmethod span{color:#5a6a8a;font-size:12.5px;line-height:1.5}
+.rbtn{width:100%;margin-top:16px;background:#0A2A6B;color:#fff;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:800;cursor:pointer}
+.rbtn:hover{background:#0B4FD6}
+.rbtn:disabled{opacity:.55;cursor:not-allowed}
+.rghost{width:100%;margin-top:10px;background:#fff;border:1.5px solid #d8e0ee;border-radius:14px;padding:13px;font-weight:800;cursor:pointer;color:#0A2A6B}
+.rlink{background:none;border:0;color:#0B4FD6;font-weight:700;cursor:pointer;padding:6px 0;font:inherit}
+.rmsg{display:none;border-radius:10px;padding:10px 13px;font-size:13.5px;margin-top:14px;line-height:1.55}
+.rmsg.err{display:block;background:#fdecea;color:#b3261e}
+.rmsg.ok{display:block;background:#E6F6EF;color:#0c6b4a}
+.rdemo{background:#E8F1FF;border:1px solid #C9DEFF;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px;line-height:1.6}
+.rcodes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.rcodes code{background:#EEF2F7;border-radius:10px;padding:10px;text-align:center;font-weight:800;letter-spacing:.06em}
+.rmeter{height:8px;background:#e3eaf6;border-radius:99px;overflow:hidden;margin-top:8px}
+.rmeter i{display:block;height:100%;width:0;background:#EB5757;transition:width .25s}
+.rcheck{display:flex;gap:9px;align-items:center;font-weight:600;margin-top:16px;font-size:14px}
+.login-reset-row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
+.login-reset-row button{background:none;border:0;color:#0B4FD6;font-weight:700;cursor:pointer;padding:6px 2px;font:inherit;font-size:13.5px}
+#resetQr{display:block;margin:12px auto;background:#fff}
+</style>
+<script>
+(function(){
+"use strict";
+var mode="password",step=1,email="",verifiedVia="",emailCode=null,emailExp=0,emailAttempts=0,newSecret=null;
+function el(id){return document.getElementById(id)}
+function closeModal(){var m=el("resetModal");if(m)m.remove()}
+function rmsg(text,ok){var m=el("resetMsg");if(!m)return;m.textContent=text||"";m.className="rmsg"+(text?(ok?" ok":" err"):"")}
+function shell(title,desc,inner){
+  closeModal();
+  var wrap=document.createElement("div");wrap.id="resetModal";wrap.setAttribute("role","dialog");
+  wrap.setAttribute("aria-modal","true");wrap.setAttribute("aria-label",title);
+  var dots="";for(var i=1;i<=3;i++)dots+='<i class="'+(i<=step?"on":"")+'"></i>';
+  wrap.innerHTML='<div id="resetCard"><div class="rsteps" aria-hidden="true">'+dots+'</div>'
+    +'<h3>'+esc(title)+'</h3><p class="rdesc">'+esc(desc)+'</p>'+inner
+    +'<div class="rmsg" id="resetMsg" role="alert"></div>'
+    +'<button type="button" class="rghost" id="resetCancel">'+esc(L("Batal","Cancel"))+'</button></div>';
+  document.body.appendChild(wrap);
+  el("resetCancel").onclick=closeModal;
+  wrap.addEventListener("click",function(ev){if(ev.target===wrap)closeModal()});
+}
+function failVerify(){
+  var st=recordLoginFail();
+  logActivity(PORTAL.name,PORTAL.path,email||"","login-failed");
+  rmsg(st.locked?L("Terlalu banyak percobaan gagal. Terkunci "+st.secondsLeft+" detik.",
+    "Too many failed attempts. Locked for "+st.secondsLeft+" seconds.")
+    :L("Verifikasi gagal. Periksa lagi, atau pakai metode lain.","Verification failed. Check again, or use another method."));
+}
+function openReset(m){
+  mode=m;step=1;verifiedVia="";emailCode=null;newSecret=null;
+  var emailEl=el("loginEmail");
+  email=emailEl?emailEl.value.trim().toLowerCase():"";
+  var isPw=mode==="password";
+  shell(isPw?L("Reset kata sandi","Reset password"):L("Reset 2FA","Reset 2FA"),
+    isPw?L("Lupa kata sandi? Verifikasi identitasmu dulu, lalu buat kata sandi baru.",
+           "Forgot your password? Verify your identity first, then set a new password.")
+        :L("Kehilangan aplikasi authenticator? Verifikasi identitasmu, 2FA lama dimatikan dan kamu mendaftarkan yang baru.",
+           "Lost your authenticator app? Verify your identity, the old 2FA is disabled and you enroll a new one."),
+    '<label for="resetEmail">Email ChainlySSO</label>'
+    +'<input id="resetEmail" type="email" autocomplete="username" placeholder="nama@email.com" value="'+esc(email)+'">'
+    +'<button type="button" class="rbtn" id="resetNext">'+esc(L("Lanjut verifikasi","Continue to verification"))+'</button>');
+  el("resetNext").onclick=function(){
+    email=el("resetEmail").value.trim().toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return rmsg(L("Format email tidak valid.","Invalid email format."));
+    var lock=lockState();
+    if(lock.locked)return rmsg(L("Akun terkunci sementara. Coba lagi dalam "+lock.secondsLeft+" detik.",
+      "Account temporarily locked. Try again in "+lock.secondsLeft+" seconds."));
+    seed().then(function(){
+      var acc=getAccount();
+      if(!acc||acc.email!==email)return rmsg(L("Akun ChainlySSO dengan email itu tidak ditemukan di browser ini.",
+        "No ChainlySSO account with that email was found in this browser."));
+      if(mode==="2fa"&&!getSecurity().totpEnabled)
+        return rmsg(L("2FA belum aktif di akun ini, jadi tidak ada yang perlu direset. Masuk lalu aktifkan di menu Keamanan.",
+          "2FA is not enabled on this account, so there is nothing to reset. Log in and enable it under Security."));
+      step=2;showMethods();
+    });
+  };
+  setTimeout(function(){var i=el("resetEmail");if(i)i.focus()},40);
+}
+function showMethods(){
+  var pks=getPasskeys(),supported=passkeySupported();
+  shell(L("Verifikasi identitas","Verify your identity"),
+    L("Pilih cara membuktikan ini akunmu. Face ID / passkey paling cepat.",
+      "Choose how to prove this is your account. Face ID / passkey is fastest."),
+    '<button type="button" class="rmethod" id="mFace"'+((supported&&pks.length)?"":" disabled")+'>'
+    +'<span class="ric" aria-hidden="true">🙂</span><span><b>Face ID / Passkey</b><span>'
+    +(supported?(pks.length?L("Sidik jari, Face ID, atau PIN perangkat via WebAuthn.","Fingerprint, Face ID, or device PIN via WebAuthn.")
+      :L("Belum ada passkey terdaftar di browser ini. Masuk dulu, lalu buat passkey di menu Keamanan.","No passkey registered in this browser yet. Log in first, then create one under Security."))
+      :L("Perangkat/browser ini tidak mendukung WebAuthn (butuh HTTPS dan autentikator platform).","This device/browser does not support WebAuthn (needs HTTPS and a platform authenticator)."))
+    +'</span></span></button>'
+    +'<button type="button" class="rmethod" id="mRecovery"><span class="ric" aria-hidden="true">🗝️</span>'
+    +'<span><b>'+esc(L("Kode pemulihan","Recovery code"))+'</b><span>'
+    +esc(L("Satu kode pemulihan sekali pakai yang kamu simpan saat mengaktifkan keamanan.","One single-use recovery code you saved when enabling security."))
+    +'</span></span></button>'
+    +'<button type="button" class="rmethod" id="mEmail"><span class="ric" aria-hidden="true">✉️</span>'
+    +'<span><b>'+esc(L("Kode email","Email code"))+'</b><span>'
+    +esc(L("Kode 6 digit dikirim ke ","A 6-digit code sent to "))+esc(email)+'.</span></span></button>');
+  var face=el("mFace");
+  if(face&&!face.disabled)face.onclick=function(){
+    face.disabled=true;
+    loginWithPasskey().then(function(){verifiedVia="Face ID / Passkey";step=3;afterVerify()})
+    .catch(function(){face.disabled=false;failVerify()});
+  };
+  el("mRecovery").onclick=showRecovery;
+  el("mEmail").onclick=showEmailCode;
+}
+function showRecovery(){
+  shell(L("Kode pemulihan","Recovery code"),
+    L("Masukkan satu kode pemulihan. Kode itu hangus setelah dipakai.","Enter one recovery code. It is burned after use."),
+    '<label for="resetRecCode">'+esc(L("Kode pemulihan","Recovery code"))+'</label>'
+    +'<input id="resetRecCode" type="text" autocomplete="one-time-code" placeholder="XXXX-XXXX-XXXX">'
+    +'<button type="button" class="rbtn" id="resetRecBtn">'+esc(L("Verifikasi","Verify"))+'</button>'
+    +'<button type="button" class="rlink" id="resetBack">'+esc(L("← Metode lain","← Other methods"))+'</button>');
+  el("resetBack").onclick=showMethods;
+  el("resetRecBtn").onclick=function(){
+    var code=el("resetRecCode").value.trim();if(!code)return rmsg(L("Isi kode pemulihan dulu.","Enter a recovery code first."));
+    consumeRecoveryCode(code).then(function(ok){
+      if(ok){verifiedVia=L("kode pemulihan","recovery code");
+        logActivity(PORTAL.name,PORTAL.path,email,"recovery-used");step=3;afterVerify();return}
+      /* backup codes 8-char dari setup TOTP juga diterima */
+      var normalized=code.toUpperCase().replace(/[^A-Z0-9]/g,"");
+      sha256Hex(normalized).then(function(hash){
+        var sec=getSecurity(),idx=hash?sec.backupCodeHashes.indexOf(hash):-1;
+        if(idx>=0){sec.backupCodeHashes.splice(idx,1);lsSet("chainlyid_security",sec);
+          verifiedVia=L("kode pemulihan","recovery code");
+          logActivity(PORTAL.name,PORTAL.path,email,"recovery-used");step=3;afterVerify();return}
+        failVerify();
+      });
+    });
+  };
+}
+function sendFirebaseResetLink(){
+  var cfg=null;
+  try{cfg=JSON.parse(document.documentElement.getAttribute("data-fb")||"null")}catch(e){}
+  if(!cfg)return Promise.reject(new Error("no-config"));
+  function load(src){return new Promise(function(res,rej){
+    var sc=document.createElement("script");sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);})}
+  return load("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js")
+    .then(function(){return load("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js")})
+    .then(function(){
+      if(!window.firebase)throw new Error("sdk");
+      var app;try{app=firebase.app("chainlyid-reset")}catch(e){app=firebase.initializeApp(cfg,"chainlyid-reset")}
+      return app.auth().sendSignInLinkToEmail(email,{
+        url:location.origin+"/chainlyid/",handleCodeInApp:true});
+    });
+}
+function showEmailCode(){
+  emailCode=String(Math.floor(100000+Math.random()*900000));
+  emailExp=Date.now()+10*60*1000;emailAttempts=0;
+  shell(L("Kode email","Email code"),
+    L("Kami mengirim tautan verifikasi ke "+email+" lewat Firebase. Masukkan juga kode 6 digit di bawah.",
+      "We sent a verification link to "+email+" via Firebase. Also enter the 6-digit code below."),
+    '<div class="rdemo" id="resetFbStatus">'+esc(L("Mengirim email verifikasi via Firebase…","Sending verification email via Firebase…"))+'</div>'
+    +'<label for="resetEmailCode">'+esc(L("Kode verifikasi 6 digit","6-digit verification code"))+'</label>'
+    +'<input id="resetEmailCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" style="letter-spacing:.35em;text-align:center;font-size:20px;font-weight:800">'
+    +'<button type="button" class="rbtn" id="resetEmailBtn">'+esc(L("Verifikasi","Verify"))+'</button>'
+    +'<button type="button" class="rlink" id="resetBack">'+esc(L("← Metode lain","← Other methods"))+'</button>');
+  el("resetBack").onclick=showMethods;
+  sendFirebaseResetLink().then(function(){
+    var s=el("resetFbStatus");if(s)s.innerHTML=L("Tautan verifikasi terkirim ke <b>","Verification link sent to <b>")
+      +esc(email)+L("</b> via Firebase. Untuk alur demo ini, kode verifikasimu: <b>","</b> via Firebase. For this demo flow, your code: <b>")+emailCode+"</b>";
+  }).catch(function(err){
+    var s=el("resetFbStatus");if(s)s.innerHTML=L("<b>Mode demo:</b> email Firebase belum terkirim (",
+      "<b>Demo mode:</b> Firebase email not sent (")+esc((err&&err.code)||L("tidak diketahui","unknown"))
+      +L("). Kode verifikasi demo kamu: <b>","). Your demo verification code: <b>")+emailCode+"</b>";
+  });
+  el("resetEmailBtn").onclick=function(){
+    var input=el("resetEmailCode").value.trim();
+    if(Date.now()>emailExp)return rmsg(L("Kode kedaluwarsa (10 menit). Minta kode baru.","Code expired (10 minutes). Request a new one."));
+    if(emailAttempts>=5)return rmsg(L("Terlalu banyak percobaan. Minta kode baru.","Too many attempts. Request a new code."));
+    if(input!==emailCode){emailAttempts++;failVerify();return}
+    verifiedVia=L("kode email","email code");step=3;afterVerify();
+  };
+}
+function afterVerify(){
+  resetLockout();
+  if(mode==="password")showNewPassword();else showReenroll();
+}
+function showNewPassword(){
+  shell(L("Buat kata sandi baru","Set a new password"),
+    L("Terverifikasi via "+verifiedVia+". Kata sandi baru tidak boleh sama dengan yang lama.",
+      "Verified via "+verifiedVia+". The new password must differ from previous ones."),
+    '<label for="resetNewPw">'+esc(L("Kata sandi baru","New password"))+'</label>'
+    +'<input id="resetNewPw" type="password" autocomplete="new-password" placeholder="••••••••">'
+    +'<div class="rmeter" aria-hidden="true"><i id="resetMeterBar"></i></div>'
+    +'<p class="rdesc" id="resetMeterLabel" style="margin-top:6px"></p>'
+    +'<label for="resetConfPw">'+esc(L("Ulangi kata sandi baru","Repeat new password"))+'</label>'
+    +'<input id="resetConfPw" type="password" autocomplete="new-password" placeholder="••••••••">'
+    +'<label class="rcheck"><input type="checkbox" id="resetRevoke" checked> '
+    +esc(L("Keluar dari semua sesi lain","Sign out all other sessions"))+'</label>'
+    +'<button type="button" class="rbtn" id="resetPwBtn">'+esc(L("Simpan & masuk","Save & log in"))+'</button>');
+  var inp=el("resetNewPw");
+  inp.addEventListener("input",function(){
+    var pol=pwPolicy(inp.value,getAccount());
+    var bar=el("resetMeterBar");
+    bar.style.width=[0,20,40,60,80,100][pol.score]+"%";
+    bar.style.background=pol.score<=1?"#EB5757":pol.score===2?"#e8710a":pol.score===3?"#F2994A":"#27AE60";
+    el("resetMeterLabel").textContent=inp.value
+      ?L("Kekuatan ","Strength ")+pol.score+"/5 · "+pol.bits+" bit"
+        +(pol.errors.length?" — "+pol.errors.join(", "):""):"";
+  });
+  el("resetPwBtn").onclick=function(){
+    var next=inp.value,conf=el("resetConfPw").value,acc=getAccount();
+    var pol=pwPolicy(next,acc);
+    if(!pol.ok)return rmsg(L("Kata sandi ditolak: ","Password rejected: ")+pol.errors.join(", ")+".");
+    if(next!==conf)return rmsg(L("Ulangi kata sandi tidak sama.","Passwords do not match."));
+    var ex=getExtra(),history=[acc.passwordHash].concat(ex.passwordHistory||[]);
+    Promise.all(history.map(function(h){return hashPw(next,acc.hashAlgo).then(function(r){return r.hash===h})}))
+    .then(function(matches){
+      if(matches.some(Boolean))return rmsg(L("Kata sandi baru tidak boleh sama dengan kata sandi sekarang/sebelumnya.",
+        "New password must differ from your current and previous passwords."));
+      return hashPw(next).then(function(r){
+        ex.passwordHistory=[acc.passwordHash].concat(ex.passwordHistory||[]).slice(0,5);
+        saveExtra({passwordHistory:ex.passwordHistory,passwordChangedAt:new Date().toISOString(),pwScore:pol.score});
+        acc.passwordHash=r.hash;acc.hashAlgo=r.algo;lsSet("chainlyid_account",acc);
+        logActivity(PORTAL.name,PORTAL.path,acc.email,"password-reset");
+        addAlert("password-reset",L("Kata sandi direset via "+verifiedVia+" · "+fmtDate(new Date().toISOString())
+          +". Email peringatan disimulasikan (demo statis).",
+          "Password reset via "+verifiedVia+" · "+fmtDate(new Date().toISOString())+". Email alert simulated (static demo)."));
+        if(el("resetRevoke").checked){
+          var ex2=getExtra();
+          saveExtra({sessions:[],revokedSids:ex2.revokedSids.concat(ex2.sessions.map(function(x){return x.sid})).slice(-100)});
+          lsSet("chainlysso.epoch.v1",randId("ep"));
+          localStorage.removeItem("chainlysso.session.v1");localStorage.removeItem("chainlyid_session");
+        }
+        closeModal();pendingTotp=null;
+        startSession(acc,"ChainlySSO Reset");
+        setTimeout(function(){alert(L("Kata sandi berhasil direset. Kamu sudah masuk dengan kata sandi baru.",
+          "Password reset successful. You are logged in with the new password."))},60);
+      });
+    });
+  };
+}
+function showReenroll(){
+  newSecret=newTotpSecret();
+  var acc=getAccount();
+  var uri="otpauth://totp/ChainlySSO:"+encodeURIComponent(acc.email)
+    +"?secret="+newSecret+"&issuer=ChainlySSO&algorithm=SHA1&digits=6&period=30";
+  shell(L("Daftarkan 2FA baru","Enroll new 2FA"),
+    L("Terverifikasi via "+verifiedVia+". Pindai QR ini dengan Google Authenticator, lalu masukkan kode 6 digitnya. 2FA lama baru dimatikan setelah kode baru terbukti.",
+      "Verified via "+verifiedVia+". Scan this QR with Google Authenticator, then enter its 6-digit code. The old 2FA is only disabled once the new code proves valid."),
+    '<canvas id="resetQr" width="220" height="220" aria-label="QR otpauth"></canvas>'
+    +'<p class="rdesc" style="text-align:center">'+esc(L("Kunci manual: ","Manual key: "))+'<b>'+esc(groupSecret(newSecret))+'</b></p>'
+    +'<label for="resetTotpCode">'+esc(L("Kode dari authenticator baru","Code from the new authenticator"))+'</label>'
+    +'<input id="resetTotpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">'
+    +'<button type="button" class="rbtn" id="resetTotpBtn">'+esc(L("Aktifkan 2FA baru","Enable new 2FA"))+'</button>');
+  try{drawTotpQr(el("resetQr"),uri)}catch(e){}
+  el("resetTotpBtn").onclick=function(){
+    verifyTotpStep(newSecret,el("resetTotpCode").value).then(function(stepNum){
+      if(stepNum<0)return failVerify();
+      var codes=genRecoveryCodes();
+      Promise.all(codes.map(function(c){return sha256Hex(c.replace(/[^A-Z0-9]/gi,"").toUpperCase())}))
+      .then(function(hashes){
+        var sec=getSecurity();
+        sec.totpEnabled=true;sec.totpSecret=newSecret;sec.totpLastStep=stepNum;
+        sec.totpEnrolledAt=new Date().toISOString();sec.backupCodeHashes=[];
+        lsSet("chainlyid_security",sec);
+        saveExtra({recoveryHashes:hashes,recoveryGeneratedAt:new Date().toISOString()});
+        logActivity(PORTAL.name,PORTAL.path,acc.email,"2fa-reset");
+        addAlert("2fa-reset",L("2FA direset dan didaftarkan ulang via "+verifiedVia+" · "
+          +fmtDate(new Date().toISOString())+". Kode pemulihan lama tidak berlaku. Email peringatan disimulasikan (demo statis).",
+          "2FA reset and re-enrolled via "+verifiedVia+" · "+fmtDate(new Date().toISOString())
+          +". Old recovery codes are void. Email alert simulated (static demo)."));
+        showNewRecoveryCodes(codes,acc);
+      });
+    });
+  };
+}
+function showNewRecoveryCodes(codes,acc){
+  shell(L("2FA baru aktif ✓","New 2FA active ✓"),
+    L("Simpan 10 kode pemulihan baru ini sekarang, hanya ditampilkan sekali. Kode lama sudah tidak berlaku.",
+      "Save these 10 new recovery codes now, shown only once. Old codes are void."),
+    '<div class="rcodes">'+codes.map(function(c){return "<code>"+esc(c)+"</code>"}).join("")+'</div>'
+    +'<button type="button" class="rghost" id="resetCopyCodes">'+esc(L("Salin semua kode","Copy all codes"))+'</button>'
+    +'<button type="button" class="rbtn" id="resetDone">'+esc(L("Sudah kusimpan, masuk","Saved, log me in"))+'</button>');
+  el("resetCopyCodes").onclick=function(){
+    if(navigator.clipboard)navigator.clipboard.writeText(codes.join("\n"));
+    rmsg(L("Kode pemulihan disalin.","Recovery codes copied."),true);
+  };
+  el("resetDone").onclick=function(){
+    closeModal();pendingTotp=null;startSession(acc,"ChainlySSO Reset 2FA");
+  };
+}
+/* ---- injeksi tombol di form login + Face ID ---- */
+function injectLoginButtons(){
+  var form=el("authForm");
+  if(!form||el("forgotPwBtn"))return;
+  if(authMode!=="login")return;
+  var row=document.createElement("div");row.className="login-reset-row";
+  row.innerHTML='<button type="button" id="forgotPwBtn">'+esc(L("Lupa kata sandi?","Forgot password?"))+'</button>'
+    +'<button type="button" id="reset2faBtn">'+esc(L("Reset 2FA","Reset 2FA"))+'</button>';
+  form.appendChild(row);
+  el("forgotPwBtn").onclick=function(){openReset("password")};
+  el("reset2faBtn").onclick=function(){openReset("2fa")};
+  var pk=el("passkeyLoginBtn");
+  if(pk)pk.textContent="🙂 "+L("Masuk dengan Face ID / Passkey","Log in with Face ID / Passkey");
+  var emailInput=el("loginEmail");
+  if(emailInput)emailInput.setAttribute("autocomplete","username webauthn");
+}
+var conditionalStarted=false;
+function tryConditionalPasskey(){
+  if(conditionalStarted||getSession()&&getSession().email)return;
+  if(!passkeySupported()||!getPasskeys().length)return;
+  if(!(window.PublicKeyCredential&&PublicKeyCredential.isConditionalMediationAvailable))return;
+  PublicKeyCredential.isConditionalMediationAvailable().then(function(avail){
+    if(!avail||conditionalStarted)return;
+    conditionalStarted=true;
+    var challenge=new Uint8Array(32);crypto.getRandomValues(challenge);
+    navigator.credentials.get({mediation:"conditional",publicKey:{
+      challenge:challenge,rpId:location.hostname,timeout:300000,userVerification:"required",
+      allowCredentials:getPasskeys().map(function(p){return{type:"public-key",id:b64urlDecode(p.id),transports:["internal"]}})
+    }}).then(function(cred){
+      if(!cred)return;
+      var now=new Date().toISOString();
+      lsSet("chainlyid_passkeys",getPasskeys().map(function(p){if(p.id===cred.id)p.lastUsed=now;return p}));
+      seed().then(function(){startSession(getAccount(),"ChainlySSO Face ID / Passkey")});
+    }).catch(function(){conditionalStarted=false});
+  }).catch(function(){});
+}
+function tick(){injectLoginButtons();tryConditionalPasskey()}
+var accountCard=el("accountCard");
+if(accountCard&&window.MutationObserver){
+  new MutationObserver(function(){setTimeout(tick,0)}).observe(accountCard,{childList:true});
+}
+tick();
+if(location.hash==="#reset-password")setTimeout(function(){openReset("password")},300);
+if(location.hash==="#reset-2fa")setTimeout(function(){openReset("2fa")},300);
+window.ChainlySSOReset={open:openReset};
+})();
+</script>
+
 </body>
 </html>
