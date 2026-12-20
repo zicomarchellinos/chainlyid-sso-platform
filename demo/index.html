@@ -564,13 +564,13 @@ main [id]{scroll-margin-top:80px}
     <div class="promo" aria-label="Promo dan tips">
       <div class="promo-track" id="promoTrack">
         <a class="promo-card promo-1" href="#sec-totp"><span class="tag" data-i18n="promoTag1">Keamanan</span><b data-i18n="promo1H">Aktifkan 2FA Google Authenticator</b><span data-i18n="promo1S">Kode asli dari aplikasi authenticator, akunmu jauh lebih aman.</span></a>
-        <a class="promo-card promo-2" href="#aplikasi"><span class="tag" data-i18n="promoTag2">Ekosistem</span><b data-i18n="promo2H">12 aplikasi, satu kali masuk</b><span data-i18n="promo2S">ChainlyBank, BelajarKu, LacakAduan, dan lainnya langsung terbuka.</span></a>
+        <a class="promo-card promo-2" href="#aplikasi"><span class="tag" data-i18n="promoTag2">Ekosistem</span><b data-i18n="promo2H">16 aplikasi, satu kali masuk</b><span data-i18n="promo2S">ChainlyBank, BelajarKu, LacakAduan, dan lainnya langsung terbuka.</span></a>
         <a class="promo-card promo-3" href="#keamanan"><span class="tag" data-i18n="promoTag3">Tips</span><b data-i18n="promo3H">Cek skor keamananmu</b><span data-i18n="promo3S">Kode pemulihan, sesi aktif, dan passkey dalam satu tempat.</span></a>
       </div>
       <div class="promo-dots" id="promoDots"></div>
     </div>
     <div class="stats">
-      <div class="stat"><div class="k" data-i18n="statApps">Aplikasi terhubung</div><div class="v" id="statConnected">0/12</div><div class="s" data-i18n="statAppsSub">dari 12 aplikasi Chainly</div></div>
+      <div class="stat"><div class="k" data-i18n="statApps">Aplikasi terhubung</div><div class="v" id="statConnected">0/13</div><div class="s" data-i18n="statAppsSub">dari 16 aplikasi Chainly</div></div>
       <div class="stat"><div class="k" data-i18n="statVisits">Total kunjungan</div><div class="v" id="statVisits">0</div><div class="s" data-i18n="statVisitsSub">tercatat di browser ini</div></div>
       <div class="stat"><div class="k" data-i18n="statLastLogin">Login terakhir</div><div class="v" id="statLastLogin" style="font-size:19px;padding-top:6px">—</div><div class="s" id="statLastLoginSub"></div></div>
     </div>
@@ -725,15 +725,19 @@ var APPS=[
   {name:"ChainlyBank",path:"/chainlybank/",ini:"CB"},
   {name:"Ekosistem Chainly",path:"/ecosystem/",ini:"EC"},
   {name:"ChainlyMusic",path:"/chainlymusic/",ini:"CM"},
+  {name:"ChainlyJobs",path:"/chainlyjobs/",ini:"CJ"},
+  {name:"ChainlyDocs",path:"/chainlydocs/",ini:"CD"},
+  {name:"ChainlyPay",path:"/chainlypay/",ini:"CP"},
+  {name:"ChainlyMarketplace",path:"/chainlymarketplace/",ini:"CM"},
 ];
 var PORTAL={name:"ChainlySSO Portal",path:"/chainlyid/"};
 var I18N={
 id:{
-  navApps:"Aplikasi",navActivity:"Aktivitas",navSecurity:"Keamanan",navPortfolio:"Portofolio",navHome:"Beranda",navProfile:"Profil",qaSecurity:"Keamanan",qaRecovery:"Kode Pemulihan",qaSessions:"Sesi",appSearchPh:"Cari layanan atau aplikasi",heroSearchPh:"Cari layanan atau aplikasi",promoTag1:"Keamanan",promo1H:"Aktifkan 2FA Google Authenticator",promo1S:"Kode asli dari aplikasi authenticator, akunmu jauh lebih aman.",promoTag2:"Ekosistem",promo2H:"12 aplikasi, satu kali masuk",promo2S:"ChainlyBank, BelajarKu, LacakAduan, dan lainnya langsung terbuka.",promoTag3:"Tips",promo3H:"Cek skor keamananmu",promo3S:"Kode pemulihan, sesi aktif, dan passkey dalam satu tempat.",
+  navApps:"Aplikasi",navActivity:"Aktivitas",navSecurity:"Keamanan",navPortfolio:"Portofolio",navHome:"Beranda",navProfile:"Profil",qaSecurity:"Keamanan",qaRecovery:"Kode Pemulihan",qaSessions:"Sesi",appSearchPh:"Cari layanan atau aplikasi",heroSearchPh:"Cari layanan atau aplikasi",promoTag1:"Keamanan",promo1H:"Aktifkan 2FA Google Authenticator",promo1S:"Kode asli dari aplikasi authenticator, akunmu jauh lebih aman.",promoTag2:"Ekosistem",promo2H:"16 aplikasi, satu kali masuk",promo2S:"ChainlyBank, BelajarKu, LacakAduan, dan lainnya langsung terbuka.",promoTag3:"Tips",promo3H:"Cek skor keamananmu",promo3S:"Kode pemulihan, sesi aktif, dan passkey dalam satu tempat.",
   heroTitle:"Portal SSO",
   heroSub:"Satu akun untuk semua aplikasi Chainly. Portal ini memantau aplikasi yang terhubung, aktivitas, sesi, dan keamanan akunmu di seluruh demo zmsg.my.id.",
-  banner:"<strong>Mode demo.</strong> Portal ini benar-benar memantau 11 demo Chainly di domain ini lewat <b>localStorage bersama</b> (same-origin): login di sini dikenali semua aplikasi, dan kunjunganmu ke tiap aplikasi tercatat di bawah. Tidak ada server — data hanya di browser ini, jangan pakai kata sandi sungguhan.",
-  statApps:"Aplikasi terhubung",statAppsSub:"dari 12 aplikasi Chainly",
+  banner:"<strong>Mode demo.</strong> Portal ini benar-benar memantau 16 demo Chainly di domain ini lewat <b>localStorage bersama</b> (same-origin): login di sini dikenali semua aplikasi, dan kunjunganmu ke tiap aplikasi tercatat di bawah. Tidak ada server — data hanya di browser ini, jangan pakai kata sandi sungguhan.",
+  statApps:"Aplikasi terhubung",statAppsSub:"dari 16 aplikasi Chainly",
   statVisits:"Total kunjungan",statVisitsSub:"tercatat di browser ini",
   statLastLogin:"Login terakhir",
   appsH:"Aplikasi Terhubung",
@@ -815,11 +819,11 @@ id:{
   histEmpty:"Belum ada riwayat login/kunjungan untuk filter ini."
 },
 en:{
-  navApps:"Apps",navHome:"Home",navProfile:"Profile",qaSecurity:"Security",qaRecovery:"Recovery Codes",qaSessions:"Sessions",appSearchPh:"Search services or apps",heroSearchPh:"Search services or apps",promoTag1:"Security",promo1H:"Turn on Google Authenticator 2FA",promo1S:"Real codes from your authenticator app keep your account much safer.",promoTag2:"Ecosystem",promo2H:"12 apps, one sign-in",promo2S:"ChainlyBank, BelajarKu, LacakAduan and more open right away.",promoTag3:"Tips",promo3H:"Check your security score",promo3S:"Recovery codes, active sessions and passkeys in one place.",navActivity:"Activity",navSecurity:"Security",navPortfolio:"Portfolio",
+  navApps:"Apps",navHome:"Home",navProfile:"Profile",qaSecurity:"Security",qaRecovery:"Recovery Codes",qaSessions:"Sessions",appSearchPh:"Search services or apps",heroSearchPh:"Search services or apps",promoTag1:"Security",promo1H:"Turn on Google Authenticator 2FA",promo1S:"Real codes from your authenticator app keep your account much safer.",promoTag2:"Ecosystem",promo2H:"16 apps, one sign-in",promo2S:"ChainlyBank, BelajarKu, LacakAduan and more open right away.",promoTag3:"Tips",promo3H:"Check your security score",promo3S:"Recovery codes, active sessions and passkeys in one place.",navActivity:"Activity",navSecurity:"Security",navPortfolio:"Portfolio",
   heroTitle:"SSO Portal",
   heroSub:"One account for every Chainly app. This portal monitors your connected apps, activity, sessions, and account security across the zmsg.my.id demos.",
-  banner:"<strong>Demo mode.</strong> This portal really monitors the 12 Chainly demos on this domain through <b>shared localStorage</b> (same-origin): signing in here is recognized by every app, and your visits to each app are recorded below. There is no server — data stays in this browser, so never use a real password.",
-  statApps:"Connected apps",statAppsSub:"of 12 Chainly apps",
+  banner:"<strong>Demo mode.</strong> This portal really monitors the 13 Chainly demos on this domain through <b>shared localStorage</b> (same-origin): signing in here is recognized by every app, and your visits to each app are recorded below. There is no server — data stays in this browser, so never use a real password.",
+  statApps:"Connected apps",statAppsSub:"of 16 Chainly apps",
   statVisits:"Total visits",statVisitsSub:"recorded in this browser",
   statLastLogin:"Last login",
   appsH:"Connected Apps",
@@ -2402,6 +2406,10 @@ var APPS={
  "chainlybank":{name:"ChainlyBank",path:"/chainlybank/",icon:"CB"},
  "ecosystem":{name:"Chainly Ecosystem",path:"/ecosystem/",icon:"CE"},
  "chainlymusic":{name:"ChainlyMusic",path:"/chainlymusic/",icon:"CM"},
+ "chainlyjobs":{name:"ChainlyJobs",path:"/chainlyjobs/",icon:"CJ"},
+ "chainlydocs":{name:"ChainlyDocs",path:"/chainlydocs/",icon:"CD"},
+ "chainlypay":{name:"ChainlyPay",path:"/chainlypay/",icon:"CP"},
+ "chainlymarketplace":{name:"ChainlyMarketplace",path:"/chainlymarketplace/",icon:"CM"},
 };
 var app=APPS[slug];
 var redirect=q.get("redirect")||"";
@@ -2433,8 +2441,28 @@ function build(){
   card=document.getElementById("cidAuthBody");
 }
 function validRedirect(){
-  if(!app)return false;
-  return redirect===app.path||redirect===app.path+"index.html";
+  if(!app||!redirect)return false;
+  var base=redirect.split(/[?#]/)[0];
+  return base===app.path||base===app.path+"index.html";
+}
+function backUrl(status,code){
+  var target=validRedirect()?redirect:app.path;
+  var hash="",hi=target.indexOf("#");
+  if(hi>=0){hash=target.slice(hi);target=target.slice(0,hi)}
+  target+=(target.indexOf("?")>=0?"&":"?")+"chainlyid="+status+(code?"&code="+encodeURIComponent(code):"");
+  return target+hash;
+}
+function writeSession(acc){
+  var now=Date.now(),prev=lsGet("chainlyid_session",null)||{};
+  var epoch=lsGet("chainlysso.epoch.v1",null);
+  var sess={id:acc.email,sid:prev.sid||("sid_"+now.toString(36)+Math.random().toString(36).slice(2,10)),
+    epoch:prev.epoch||epoch||null,email:acc.email,name:acc.name,photo:prev.photo||null,
+    provider:"ChainlySSO",issuedAt:new Date(now).toISOString(),loginAt:new Date(now).toISOString(),
+    expiresAt:prev.expiresAt&&prev.expiresAt>now?prev.expiresAt:now+7*24*3600*1000,lastActivity:now};
+  lsSet("chainlysso.session.v1",sess);
+  lsSet("chainlyid_session",{email:sess.email,name:sess.name,loginAt:sess.loginAt,via:"ChainlySSO",
+    sid:sess.sid,epoch:sess.epoch,expiresAt:sess.expiresAt});
+  return sess;
 }
 function showError(msg){
   card.innerHTML='<h2>Permintaan otorisasi tidak valid</h2><p style="color:#5a6a8a;line-height:1.6">'+esc(msg)+'</p>'
@@ -2499,14 +2527,14 @@ function showLogin(){
         return hashPw(pw).then(function(r){
           var na={name:name,email:email,passwordHash:r.hash,hashAlgo:r.algo,createdAt:new Date().toISOString()};
           lsSet("chainlyid_account",na);
-          lsSet("chainlyid_session",{email:na.email,name:na.name,loginAt:new Date().toISOString(),via:"ChainlySSO"});
+          writeSession(na);
           showConsent();
         });
       }
       if(!acc||acc.email!==email)return fail("Akun ChainlySSO tidak ditemukan. Daftar dulu, atau pakai akun demo.");
       return hashPw(pw,acc.hashAlgo).then(function(r){
         if(r.hash!==acc.passwordHash)return fail("Kata sandi salah. Coba lagi.");
-        lsSet("chainlyid_session",{email:acc.email,name:acc.name,loginAt:new Date().toISOString(),via:"ChainlySSO"});
+        writeSession(acc);
         showConsent();
       });
     });
@@ -2532,7 +2560,7 @@ function showConsent(){
   document.getElementById("cidApprove").onclick=function(){startVerification()};
   document.getElementById("cidReject").onclick=reject;
   document.getElementById("cidSwitch").onclick=function(){
-    localStorage.removeItem("chainlyid_session");mode="login";showLogin();
+    localStorage.removeItem("chainlyid_session");localStorage.removeItem("chainlysso.session.v1");mode="login";showLogin();
   };
 }
 function recordActivity(type){
@@ -2689,7 +2717,7 @@ function showEmailVerify(s){
 function approve(auto){
   var s=lsGet("chainlyid_session",null);
   if(!s){showLogin();return}
-  lsSet("chainlyid_session",{email:s.email,name:s.name,loginAt:new Date().toISOString(),via:"ChainlySSO"});
+  writeSession(s);
   var consents=lsGet("chainlyid_consents",{});if(!consents||typeof consents!=="object")consents={};
   consents[slug]={scopes:scopes,at:new Date().toISOString(),email:s.email};
   lsSet("chainlyid_consents",consents);
@@ -2697,7 +2725,7 @@ function approve(auto){
   lsSet("chainlyid_revoked",rev.filter(function(x){return x!==app.path&&x!==app.name&&x!==slug}));
   recordActivity(auto?"authorize_auto":"authorize_approved");
   var code=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-  location.href=app.path+"?chainlyid=approved&code="+encodeURIComponent(code);
+  location.href=backUrl("approved",code);
 }
 function reject(){
   var rev=lsGet("chainlyid_revoked",[]);if(!Array.isArray(rev))rev=[];
@@ -2705,7 +2733,7 @@ function reject(){
   lsSet("chainlyid_revoked",rev);
   var consents=lsGet("chainlyid_consents",{});if(consents&&typeof consents==="object"){delete consents[slug];lsSet("chainlyid_consents",consents)}
   recordActivity("authorize_denied");
-  location.href=app.path+"?chainlyid=denied";
+  location.href=backUrl("denied");
 }
 function init(){
   build();
