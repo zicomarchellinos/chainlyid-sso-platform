@@ -8,9 +8,9 @@
 <meta property="og:description" content="Portal SSO ChainlySSO: aplikasi terhubung, aktivitas, sesi, dan keamanan (2FA, passkey) dalam satu tempat. Demo localStorage di zmsg.my.id.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://zmsg.my.id/chainlyid/">
-<meta name="theme-color" content="#0B6BFF">
+<meta name="theme-color" content="#0B2C4A">
 <link rel="canonical" href="https://zmsg.my.id/chainlyid/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B6BFF'/%3E%3Ccircle cx='32' cy='26' r='11' fill='none' stroke='%23ffffff' stroke-width='5'/%3E%3Cpath d='M32 37v14M32 44h9' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B2C4A'/%3E%3Ccircle cx='32' cy='26' r='11' fill='none' stroke='%23C9A227' stroke-width='5'/%3E%3Cpath d='M32 37v14M32 44h9' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>ChainlySSO — Portal SSO</title>
 <style>
 :root{
@@ -517,14 +517,226 @@ main [id]{scroll-margin-top:80px}
   .kpi .v{font-size:27px}
 }
 @media(prefers-reduced-motion:reduce){.kpi .bar i{transition:none}}
+
+/* ===== E-GOVERNMENT PORTAL THEME (2026-12-20) — visual only, inspired by
+   Indonesian public-service portals; no state emblems, not an official service ===== */
+:root{
+  --navy:#0B2C4A; --navy2:#123E66; --gold:#C9A227; --gold2:#E3C766;
+  --blue:#0B2C4A; --blue-deep:#0B2C4A; --blue-soft:#EDF2F7; --blue-line:#C7D3E0;
+  --bg:#F4F6F9; --card:#fff; --ink:#16283C; --muted:#45586C; --line:#D9E1EA;
+  --grab:#0B2C4A; --grab-dark:#0B2C4A;
+  --shadow:0 1px 3px rgba(11,44,74,.10),0 8px 24px rgba(11,44,74,.07);
+  --r:10px;
+  --serif:Georgia,"Times New Roman",Times,serif;
+}
+body{background:var(--bg);color:var(--ink)}
+h1,h2,h3,.logo,.sec-head h2,.card h2,.card h3,.chart-card h3,.kpi .v,.stat .v,.greet .hi,.account .nm,.modal-card h3,.big-code{font-family:var(--serif)}
+a{color:#0B4F8A}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* utility bar */
+.gov-utility{background:#071E33;color:#D7E3F0;font-size:12.5px}
+.gov-utility .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:7px;padding-bottom:7px}
+.gov-utility .u-note{font-weight:700;letter-spacing:.02em}
+.gov-utility .u-note b{color:var(--gold2)}
+.gov-utility nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.gov-utility a,.gov-utility button{color:#D7E3F0;background:none;border:0;font:inherit;font-weight:700;
+  text-decoration:none;cursor:pointer;padding:6px 8px;border-radius:6px;min-height:32px}
+.gov-utility a:hover,.gov-utility button:hover{background:rgba(255,255,255,.12);color:#fff}
+.gov-utility button[aria-pressed="true"]{background:var(--gold);color:#071E33}
+
+/* official header */
+header.top{background:linear-gradient(180deg,#0E3557,#0B2C4A);color:#fff;
+  border-bottom:3px solid var(--gold);box-shadow:0 6px 22px rgba(7,30,51,.35)}
+.top-in{padding:14px 0}
+.logo{color:#fff;font-size:27px;letter-spacing:.01em}
+.logo .id{color:var(--gold2)}
+.logo .tagline{display:block;font-family:inherit;font-size:11.5px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:#B9CBDE;margin-top:1px}
+.top nav a{color:#D7E3F0;font-weight:700}
+.top nav a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--gold)}
+.lang{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.35)}
+.lang button{color:#D7E3F0}.lang button.on{background:var(--gold);color:#071E33}
+.banner{background:#FFF8E1;border-bottom:1px solid #E8D9A8;color:#5C4A08}
+.banner a{color:#0B2C4A;font-weight:800}
+
+/* hero as public-service portal */
+.hero{padding:34px 0 4px}
+.gov-eyebrow{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);
+  border-left:4px solid var(--gold);border-radius:6px;padding:6px 12px;font-size:12px;font-weight:800;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--navy);margin-bottom:14px}
+.hero h1{color:var(--navy);font-weight:700}
+.hero h1 .id{color:#8A6D14}
+.hero p.sub{font-size:16px;color:#33465C;max-width:780px}
+.greet{background:linear-gradient(120deg,#0B2C4A,#123E66);color:#fff;border:0;border-radius:12px;
+  border-bottom:4px solid var(--gold);box-shadow:var(--shadow)}
+.greet .ava{background:var(--gold);color:#071E33;border-color:rgba(255,255,255,.55)}
+.greet .sub2{color:#C9D8E8}
+.greet .score{background:rgba(255,255,255,.10);border:1px solid rgba(201,162,39,.65);color:#fff!important;border-radius:10px}
+.greet .score span{color:var(--gold2)}
+.grab-search input{border-radius:10px;border:2px solid var(--navy);padding:16px 18px 16px 50px;font-size:16px}
+.grab-search input:focus{border-color:var(--gold);outline:3px solid rgba(201,162,39,.45)}
+.quick a{background:#fff;border:1px solid var(--line);border-top:3px solid var(--navy);border-radius:10px;
+  color:var(--navy);box-shadow:var(--shadow);padding:14px 4px 12px}
+.quick a span:first-child{width:48px;height:48px;border-radius:10px;background:var(--blue-soft)!important;font-size:23px}
+.quick a:hover{border-top-color:var(--gold)}
+.promo-card{border-radius:12px;border-bottom:4px solid var(--gold)}
+.promo-1{background:linear-gradient(120deg,#0B2C4A,#16456E)}
+.promo-2{background:linear-gradient(120deg,#123E66,#1D5C8A)}
+.promo-3{background:linear-gradient(120deg,#3D3410,#6E5A12)}
+.promo-dots button.on i{background:var(--gold)}
+.stat{border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:10px}
+.stat .v{color:var(--navy)}
+
+/* trust badges */
+.gov-trust{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 4px}
+.gov-trust .t{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;
+  display:flex;gap:12px;align-items:flex-start;box-shadow:var(--shadow)}
+.gov-trust .ic{flex:none;width:40px;height:40px;border-radius:50%;background:var(--navy);color:var(--gold2);
+  display:flex;align-items:center;justify-content:center;font-size:19px}
+.gov-trust b{display:block;color:var(--navy);font-size:14px;line-height:1.3}
+.gov-trust span{font-size:12.5px;color:var(--muted);line-height:1.4}
+@media(max-width:900px){.gov-trust{grid-template-columns:1fr 1fr}}
+@media(max-width:430px){.gov-trust{gap:8px}.gov-trust .t{padding:11px;gap:9px}.gov-trust .ic{width:34px;height:34px;font-size:16px}.gov-trust b{font-size:12.5px}.gov-trust span{font-size:11.5px}}
+.hero .gov-eyebrow{order:0}.hero h1{order:0}.hero p.sub{order:0}.hero .gov-trust{order:6}
+.quick{grid-template-columns:repeat(6,1fr)}
+@media(max-width:760px){
+  .quick{grid-template-columns:repeat(3,1fr)}
+  .top nav a[href="#dashboard"]{display:none}
+  .lang button{padding:5px 10px}
+  .top-in{flex-wrap:nowrap}
+  .logo{flex:none}
+}
+
+/* sections & cards formal */
+.sec-head{border-bottom:2px solid var(--navy);padding-bottom:10px}
+.sec-head h2{color:var(--navy);font-weight:700}
+.card,.chart-card{border:1px solid var(--line);border-radius:12px}
+.card h2,.card h3,.chart-card h3{color:var(--navy)}
+.btn{background:var(--navy);border-color:var(--navy);border-radius:8px}
+.btn:hover{background:var(--navy2)}
+.btn.gold{background:var(--gold);border-color:#A9871F;color:#071E33}
+.btn.gold:hover{background:var(--gold2)}
+.btn.ghost{background:#fff;color:var(--navy);border-color:#9FB3C8}
+.btn.ghost:hover{border-color:var(--navy)}
+.tabs{background:var(--blue-soft);border:1px solid var(--line);border-radius:8px}
+.tabs button{border-radius:6px}.tabs button.on{background:var(--navy)}
+input,select{border-radius:8px;border-color:#B9C8D8}
+input:focus,select:focus{outline:3px solid rgba(201,162,39,.45);border-color:var(--navy)}
+.range-toggle{border-radius:8px}.range-toggle button{border-radius:6px}
+.range-toggle button.on{background:var(--navy)}
+.kpi{background:#fff;border-top:3px solid var(--navy);border-radius:10px}
+.kpi .v{color:var(--navy)}.kpi .v small{color:#8A6D14}
+.kpi .bar{background:#E3EAF2}.kpi .bar i{background:linear-gradient(90deg,var(--navy),var(--gold))}
+.chart-tip{background:var(--navy);border:1px solid var(--gold)}
+.pill.gold{background:#FFF3CD;color:#5C4A08}
+.demo-box,.alert-banner{background:#FFF8E1;border-color:#E8D9A8;color:#5C4A08}
+.steps li{background:var(--blue-soft);border-color:var(--line);color:var(--navy);border-radius:8px}
+.steps li b{background:var(--navy)}
+.codes span{background:var(--blue-soft);border-color:var(--line)}
+.timeline .dot{background:var(--gold);border-color:var(--navy)}
+.ava,.photo-preview{background:var(--navy);border-color:var(--gold)}
+.success-check{background:var(--navy)}
+.modal-card{border-radius:14px;border-top:5px solid var(--gold)}
+.modal-card h3{color:var(--navy)}
+#headerAvatar img{border-color:var(--gold)}
+
+/* service catalog */
+.gov-cats{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.gov-cats button{border:1.5px solid #9FB3C8;background:#fff;color:var(--navy);border-radius:999px;
+  padding:8px 16px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;min-height:40px}
+.gov-cats button:hover{border-color:var(--navy)}
+.gov-cats button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.app{background:#fff;border:1px solid var(--line);border-top:3px solid var(--navy);border-radius:10px}
+.app:hover{border-top-color:var(--gold)}
+.app .ico{background:var(--navy)!important;color:var(--gold2);border-radius:10px;border:1px solid var(--gold)}
+.app .nm{color:var(--navy);font-family:var(--serif);font-size:15px}
+.app .acts .btn{border-radius:7px}
+.recent a{border:1px solid var(--line);color:var(--navy);border-radius:999px}
+.recent .ico{background:var(--navy);color:var(--gold2)}
+.app-tools input{border-radius:10px;border:1.5px solid #B9C8D8}
+
+/* login split panel */
+#accountCard{position:relative;overflow:hidden;padding:26px}
+@media(min-width:860px){
+  #accountCard{padding-left:372px;min-height:430px}
+  #accountCard::before{content:"ChainlySSO\A\A Satu Akun untuk Semua Layanan Chainly\A\A Masuk sekali untuk mengakses 16 layanan Chainly dengan aman — dilindungi verifikasi 2 langkah, passkey / Face ID, dan kode pemulihan.";
+    white-space:pre-line;position:absolute;left:0;top:0;bottom:0;width:330px;box-sizing:border-box;
+    background:linear-gradient(165deg,#0E3557,#071E33);color:#D7E3F0;padding:34px 30px;
+    font-size:15px;line-height:1.65;border-right:4px solid var(--gold)}
+  #accountCard::after{content:"🔐";position:absolute;left:30px;bottom:26px;font-size:44px}
+}
+@media(max-width:859px){
+  #accountCard{border-top:6px solid var(--navy)}
+  #accountCard::before{content:"Satu Akun untuk Semua Layanan Chainly";display:block;
+    font-family:var(--serif);font-weight:700;color:var(--navy);font-size:17px;
+    border-bottom:2px solid var(--gold);padding-bottom:10px;margin-bottom:16px}
+}
+
+/* formal footer */
+footer{background:#071E33;color:#B9CBDE;margin:52px 0 0;padding:0}
+footer .wrap{display:block;border-top:3px solid var(--gold);padding-top:34px;padding-bottom:26px}
+.gov-foot{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:26px}
+.gov-foot h4{font-family:var(--serif);color:#fff;margin:0 0 12px;font-size:16px}
+.gov-foot p{margin:0;font-size:13.5px;line-height:1.65}
+.gov-foot ul{list-style:none;margin:0;padding:0}
+.gov-foot li{margin:0 0 9px}
+.gov-foot a{color:#B9CBDE;text-decoration:none;font-size:13.5px}
+.gov-foot a:hover{color:var(--gold2);text-decoration:underline}
+.gov-foot-brand{font-family:var(--serif);font-size:24px;font-weight:700;color:#fff;margin-bottom:8px}
+.gov-foot-brand span{color:var(--gold2)}
+.gov-foot-bottom{border-top:1px solid rgba(255,255,255,.18);margin-top:28px;padding-top:18px;
+  display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px}
+@media(max-width:860px){.gov-foot{grid-template-columns:1fr 1fr}}
+@media(max-width:430px){.gov-foot{grid-template-columns:1fr}}
+
+/* bottom nav / desktop rail formal navy */
+@media(max-width:760px){
+  .bottomnav{background:var(--navy);border-top:3px solid var(--gold);box-shadow:0 -8px 24px rgba(7,30,51,.35)}
+  .bottomnav a{color:#B9CBDE;border-radius:8px}
+  .bottomnav a.on{color:#fff;background:rgba(201,162,39,.22)}
+  .bottomnav a:active,.bottomnav a:focus-visible{background:rgba(201,162,39,.22);color:#fff}
+  .logo{font-size:21px}.logo .tagline{display:none}
+  .gov-utility .u-note{display:none}
+  .gov-utility nav{margin-left:0}
+  .hero{padding-top:22px}
+  .quick a span:first-child{width:42px;height:42px;font-size:20px}
+  footer{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+}
+@media(min-width:1180px){
+  .bottomnav{background:var(--navy);border-right:3px solid var(--gold)}
+  .bottomnav a{color:#B9CBDE;border-radius:10px}
+  .bottomnav a.on,.bottomnav a:hover{background:rgba(201,162,39,.22);color:#fff}
+}
+
+/* accessibility modes */
+html.egov-font-lg{font-size:112.5%}
+html.egov-contrast{--bg:#fff;--ink:#000;--muted:#222;--line:#555;--navy:#001A33;--navy2:#001A33;--gold:#7A5C00;--gold2:#FFD94D;--blue-soft:#fff;--blue-line:#555}
+html.egov-contrast body{background:#fff}
+html.egov-contrast .card,html.egov-contrast .chart-card,html.egov-contrast .app,html.egov-contrast .stat,
+html.egov-contrast .kpi,html.egov-contrast .gov-trust .t,html.egov-contrast .quick a{border-color:#333;box-shadow:none}
+html.egov-contrast a{color:#0033CC;text-decoration:underline}
+html.egov-contrast :focus-visible{outline:4px solid #FFD94D}
+
 </style>
 </head>
 <body>
+<div class="gov-utility">
+  <div class="wrap">
+    <span class="u-note">Portal Layanan Digital <b>ChainlySSO</b> — satu akun, semua layanan</span>
+    <nav aria-label="Utilitas">
+      <a href="#aplikasi">Layanan</a>
+      <a href="#keamanan">Bantuan</a>
+      <button type="button" id="a11yFont" aria-pressed="false" title="Perbesar ukuran huruf">A+</button>
+      <button type="button" id="a11yContrast" aria-pressed="false" title="Kontras tinggi">Kontras</button>
+    </nav>
+  </div>
+</div>
 <header class="top">
   <div class="wrap top-in">
     <a class="logo" href="/chainlyid/" aria-label="ChainlySSO">
-      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0B6BFF"/><circle cx="32" cy="26" r="11" fill="none" stroke="#fff" stroke-width="5"/><path d="M32 37v14M32 44h9" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
-      <span>Chainly<span class="id">SSO</span></span>
+      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="10" fill="#071E33" stroke="#C9A227" stroke-width="3"/><circle cx="32" cy="26" r="11" fill="none" stroke="#E3C766" stroke-width="5"/><path d="M32 37v14M32 44h9" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
+      <span>Chainly<span class="id">SSO</span><span class="tagline">Satu Akun untuk Semua Layanan Chainly</span></span>
     </a>
     <nav>
       <a href="#dashboard">Dashboard</a>
@@ -546,6 +758,7 @@ main [id]{scroll-margin-top:80px}
 
 <main class="wrap">
   <div class="hero">
+    <span class="gov-eyebrow">Portal Layanan Digital Terpadu</span>
     <h1>Chainly<span class="id">SSO</span> <span data-i18n="heroTitle">Portal SSO</span></h1>
     <p class="sub" data-i18n="heroSub">Satu akun untuk semua aplikasi Chainly. Portal ini memantau aplikasi yang terhubung, aktivitas, sesi, dan keamanan akunmu di seluruh demo zmsg.my.id.</p>
     <div class="greet" id="greetCard"></div>
@@ -573,6 +786,12 @@ main [id]{scroll-margin-top:80px}
       <div class="stat"><div class="k" data-i18n="statApps">Aplikasi terhubung</div><div class="v" id="statConnected">0/13</div><div class="s" data-i18n="statAppsSub">dari 16 aplikasi Chainly</div></div>
       <div class="stat"><div class="k" data-i18n="statVisits">Total kunjungan</div><div class="v" id="statVisits">0</div><div class="s" data-i18n="statVisitsSub">tercatat di browser ini</div></div>
       <div class="stat"><div class="k" data-i18n="statLastLogin">Login terakhir</div><div class="v" id="statLastLogin" style="font-size:19px;padding-top:6px">—</div><div class="s" id="statLastLoginSub"></div></div>
+    </div>
+    <div class="gov-trust" aria-label="Jaminan keamanan layanan">
+      <div class="t"><span class="ic" aria-hidden="true">🛡️</span><div><b>Verifikasi 2 Langkah</b><span>Kode TOTP asli dari aplikasi authenticator Anda.</span></div></div>
+      <div class="t"><span class="ic" aria-hidden="true">🙂</span><div><b>Face ID / Passkey</b><span>Masuk dengan biometrik perangkat, tanpa kata sandi.</span></div></div>
+      <div class="t"><span class="ic" aria-hidden="true">🗝️</span><div><b>Kode Pemulihan</b><span>10 kode sekali pakai untuk keadaan darurat.</span></div></div>
+      <div class="t"><span class="ic" aria-hidden="true">📋</span><div><b>Audit Aktivitas</b><span>Riwayat login dan sesi tercatat transparan.</span></div></div>
     </div>
   </div>
 
@@ -643,6 +862,15 @@ main [id]{scroll-margin-top:80px}
       <p data-i18n="appsSub">Status berasal dari log aktivitas bersama — kunjungi aplikasi saat login untuk menghubungkannya.</p>
       <span class="spacer"><button type="button" class="btn ghost sm" id="refreshBtn" data-i18n="refresh">Muat ulang status</button></span>
     </div>
+    <div class="gov-cats" role="group" aria-label="Kategori layanan">
+      <button type="button" class="on" data-cat="">Semua Layanan</button>
+      <button type="button" data-cat="chainlybank,chainlypay,chainlymarketplace,tokoku,solpump">Keuangan</button>
+      <button type="button" data-cat="belajarku,kampusku">Pendidikan</button>
+      <button type="button" data-cat="layananpublik,lacakaduan,chainlyverify,superapp">Layanan Publik</button>
+      <button type="button" data-cat="chainlymusic,social">Hiburan</button>
+      <button type="button" data-cat="chainlyjobs">Karier</button>
+      <button type="button" data-cat="chainlydocs">Dokumen</button>
+    </div>
     <div class="app-tools">
       <input id="appSearch" type="search" data-i18n-ph="appSearchPh" placeholder="Cari layanan atau aplikasi" aria-label="Cari aplikasi">
     </div>
@@ -688,9 +916,43 @@ main [id]{scroll-margin-top:80px}
 </nav>
 <footer>
   <div class="wrap">
-    <span>ChainlySSO · <span data-i18n="footNote">Demo SSO localStorage — bukan layanan produksi.</span></span>
-    <a href="https://zmsg.my.id/" data-i18n="navPortfolio">Portofolio</a>
-    <a href="https://github.com/zicomarchellinos/chainlyid-sso-platform" target="_blank" rel="noopener" data-i18n="footRepo">Repo GitHub (full-stack)</a>
+    <div class="gov-foot">
+      <div>
+        <div class="gov-foot-brand">Chainly<span>SSO</span></div>
+        <p>Portal identitas digital terpadu untuk ekosistem Chainly. Satu akun untuk mengakses 16 layanan dengan aman, transparan, dan terpadu.</p>
+      </div>
+      <div>
+        <h4>Layanan</h4>
+        <ul>
+          <li><a href="#aplikasi">Katalog Layanan</a></li>
+          <li><a href="#dashboard">Dashboard</a></li>
+          <li><a href="#aktivitas">Aktivitas &amp; Sesi</a></li>
+          <li><a href="https://zmsg.my.id/ecosystem/">Ekosistem Chainly</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Bantuan</h4>
+        <ul>
+          <li><a href="#keamanan">Keamanan Akun</a></li>
+          <li><a href="#sec-totp">Verifikasi 2 Langkah</a></li>
+          <li><a href="#sec-recovery">Kode Pemulihan</a></li>
+          <li><a href="/chainlyid/#reset-password">Lupa Kata Sandi</a></li>
+          <li><a href="/chainlyid/#reset-2fa">Reset 2FA</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Kebijakan</h4>
+        <ul>
+          <li><a href="https://zmsg.my.id/" data-i18n="navPortfolio">Portofolio</a></li>
+          <li><a href="https://github.com/zicomarchellinos/chainlyid-sso-platform" target="_blank" rel="noopener" data-i18n="footRepo">Repo GitHub (full-stack)</a></li>
+          <li><a href="#akun">Privasi &amp; Data</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="gov-foot-bottom">
+      <span>© 2026 ChainlySSO · <span data-i18n="footNote">Demo SSO localStorage — bukan layanan produksi.</span></span>
+      <span>Portal demo independen — bukan layanan resmi pemerintah.</span>
+    </div>
   </div>
 </footer>
 
@@ -3539,5 +3801,43 @@ window.ChainlySSOReset={open:openReset};
 })();
 </script>
 
+
+<script>
+/* E-gov theme: accessibility toggles + service category chips (visual layer only) */
+(function(){
+  var KEY="chainlyid_a11y", st={};
+  try{ st=JSON.parse(localStorage.getItem(KEY)||"{}")||{}; }catch(e){ st={}; }
+  function apply(){
+    document.documentElement.classList.toggle("egov-font-lg", !!st.font);
+    document.documentElement.classList.toggle("egov-contrast", !!st.contrast);
+    var f=document.getElementById("a11yFont"), c=document.getElementById("a11yContrast");
+    if(f)f.setAttribute("aria-pressed", st.font?"true":"false");
+    if(c)c.setAttribute("aria-pressed", st.contrast?"true":"false");
+    try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){}
+  }
+  var f=document.getElementById("a11yFont"), c=document.getElementById("a11yContrast");
+  if(f)f.addEventListener("click",function(){ st.font=!st.font; apply(); });
+  if(c)c.addEventListener("click",function(){ st.contrast=!st.contrast; apply(); });
+  apply();
+  var cats=document.querySelectorAll(".gov-cats button"), search=document.getElementById("appSearch");
+  Array.prototype.forEach.call(cats,function(btn){
+    btn.addEventListener("click",function(){
+      Array.prototype.forEach.call(cats,function(b){ b.classList.remove("on"); });
+      btn.classList.add("on");
+      if(search){
+        search.value="";
+        search.dispatchEvent(new Event("input",{bubbles:true}));
+        var terms=(btn.getAttribute("data-cat")||"").split(",").filter(Boolean);
+        if(terms.length){
+          Array.prototype.forEach.call(document.querySelectorAll("#appsGrid .app"),function(card){
+            var nm=(card.getAttribute("data-app")||"").toLowerCase().replace(/\s+/g,"");
+            card.style.display=terms.some(function(t){return nm.indexOf(t)>=0})?"":"none";
+          });
+        }
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>
